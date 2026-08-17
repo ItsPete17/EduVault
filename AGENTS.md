@@ -1,0 +1,30 @@
+# EduVault Agent Guide
+
+## Purpose and architecture
+
+EduVault is a university Digital Learning Resource Management System for students, lecturers, and administrators. Preserve its simple client/server architecture: React frontend → versioned REST/JSON API → FastAPI backend → PostgreSQL and private file storage. Do not introduce microservices.
+
+## Required stack
+
+- Frontend: React, Vite, TypeScript, Tailwind CSS, shadcn/ui conventions, React Router, Lucide, and Axios.
+- Backend: Python, FastAPI, SQLAlchemy 2, Pydantic, Alembic, and PostgreSQL.
+- Do not replace React, FastAPI, PostgreSQL, or the REST API architecture without explicit user instruction.
+
+## Working rules
+
+- Inspect existing code and documentation before changing architecture.
+- Prefer clear, maintainable university-level code over clever abstractions.
+- Use `PascalCase` for React components, `camelCase` for TypeScript values, and `snake_case` for Python modules and values.
+- Keep reusable UI in `frontend/src/components`; keep feature mock data separate from API services.
+- Keep FastAPI routers, schemas, services, repositories, and models in their existing modules. Do not grow `main.py` into a feature module.
+- Preserve the private storage boundary; never expose all uploads as a public static folder.
+- Keep secrets out of Git. Update `.env.example` when configuration changes.
+- Add dependencies only when they have a clear purpose.
+- Do not silently remove working behavior or overwrite unrelated user changes.
+- Run relevant build, lint, import, migration, and test checks after changes.
+- Update documentation when routes, setup, data models, or architecture change.
+
+## Design direction
+
+Maintain a modern, clean, premium academic product: generous spacing, strong typography, restrained color, subtle borders and shadows, accessible focus states, responsive layouts, and Lucide icons. Preserve light, dark, and system themes through semantic CSS tokens. Avoid Bootstrap-like styling, neon effects, excessive gradients, emoji icons, and decorative clutter.
+

@@ -1,0 +1,61 @@
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.enums import ResourceStatus
+from app.db.base_class import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.category import Category
+    from app.models.download_history import DownloadHistory
+    from app.models.resource_file import ResourceFile
+    from app.models.subject import Subject
+    from app.models.user import User
+
+
+class Resource(TimestampMixin, Base):
+    __tablename__ = "resources"
+    __table_args__ = (Index("ix_resources_status_created_at", "status", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(220), index=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    uploader_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    category_id: Mapped[int] = mapped_column(
+        ForeignKey("categories.id", ondelete="RESTRICT"), index=True
+    )
+    subject_id: Mapped[int] = mapped_column(
+        ForeignKey("subjects.id", ondelete="RESTRICT"), index=True
+    )
+    status: Mapped[ResourceStatus] = mapped_column(
+        Enum(
+            ResourceStatus,
+            name="resource_status",
+            values_callable=lambda enum: [item.value for item in enum],
+        ),
+        default=ResourceStatus.PENDING,
+        server_default=ResourceStatus.PENDING.value,
+        index=True,
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+
+    uploader: Mapped["User"] = relationship(
+        back_populates="uploaded_resources", foreign_keys=[uploader_id]
+    )
+    approver: Mapped["User | None"] = relationship(
+        back_populates="approved_resources", foreign_keys=[approved_by]
+    )
+    category: Mapped["Category"] = relationship(back_populates="resources")
+    subject: Mapped["Subject"] = relationship(back_populates="resources")
+    files: Mapped[list["ResourceFile"]] = relationship(
+        back_populates="resource", cascade="all, delete-orphan"
+    )
+    downloads: Mapped[list["DownloadHistory"]] = relationship(
+        back_populates="resource", cascade="all, delete-orphan"
+    )

@@ -1,0 +1,124 @@
+# Database Design
+
+EduVault uses PostgreSQL through SQLAlchemy 2. Alembic owns schema changes. The initial design keeps resource metadata separate from stored file metadata, which allows one learning resource to contain multiple files later.
+
+All persisted timestamps use PostgreSQL timezone-aware values. Application code should treat them as UTC and convert only for display.
+
+## Entity relationships
+
+```mermaid
+erDiagram
+    USER ||--o{ RESOURCE : uploads
+    USER |o--o{ RESOURCE : approves
+    CATEGORY ||--o{ RESOURCE : classifies
+    SUBJECT ||--o{ RESOURCE : belongs_to
+    RESOURCE ||--o{ RESOURCE_FILE : contains
+    USER ||--o{ DOWNLOAD_HISTORY : creates
+    RESOURCE ||--o{ DOWNLOAD_HISTORY : records
+
+    USER {
+        int id PK
+        string full_name
+        string email UK
+        string hashed_password
+        enum role
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+
+    CATEGORY {
+        int id PK
+        string name UK
+        string slug UK
+        text description
+        datetime created_at
+    }
+
+    SUBJECT {
+        int id PK
+        string name
+        string code UK
+        text description
+        datetime created_at
+    }
+
+    RESOURCE {
+        int id PK
+        string title
+        text description
+        int uploader_id FK
+        int category_id FK
+        int subject_id FK
+        enum status
+        int approved_by FK
+        datetime approved_at
+        text rejection_reason
+        datetime created_at
+        datetime updated_at
+    }
+
+    RESOURCE_FILE {
+        int id PK
+        int resource_id FK
+        string original_filename
+        string stored_filename UK
+        string storage_path
+        string mime_type
+        string extension
+        bigint file_size
+        datetime created_at
+    }
+
+    DOWNLOAD_HISTORY {
+        int id PK
+        int user_id FK
+        int resource_id FK
+        datetime downloaded_at
+    }
+```
+
+## Entities in plain English
+
+### User
+
+Stores account identity and the `student`, `lecturer`, or `admin` role. Passwords will only be stored as strong hashes. A user can upload resources, approve resources when authorized, and have many download records. Email is unique and indexed.
+
+### Category
+
+Describes a resource format or teaching purpose such as Lecture Notes, Slides, Assignments, References, or Lab Materials. Both name and URL-friendly slug are unique.
+
+### Subject
+
+Represents a course or academic subject. The short subject code is unique and indexed so it can be used for lookup and filtering.
+
+### Resource
+
+Stores academic metadata and workflow state. The uploader, category, and subject are required. The approving administrator, approval time, and rejection reason are optional because a new resource starts as `pending`.
+
+The `resource_status` PostgreSQL enum allows `pending`, `approved`, `rejected`, and `archived`. A combined status/creation-time index prepares common review and library queries.
+
+### ResourceFile
+
+Stores file metadata separately from the learning resource. It records both the human-facing original filename and an internal unique stored filename. `file_size` cannot be negative. Deleting a resource cascades to its file metadata, while physical file cleanup remains a service responsibility.
+
+### DownloadHistory
+
+Records which user downloaded which resource and when. It supports a student's history and later activity/statistics features. Deleting the related user or resource removes dependent history records.
+
+## Deletion and moderation rules
+
+- Users, categories, and subjects referenced by a resource use restrictive or nullable relationships so academic ownership is not silently lost.
+- Deleting a resource cascades to file metadata and download history.
+- Deleting an approving administrator keeps the resource and sets `approved_by` to null.
+- Resource status and role values are PostgreSQL enums for a small, stable domain vocabulary.
+
+## Migration workflow
+
+The first revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. From `backend`:
+
+```powershell
+python -m alembic upgrade head
+```
+
+PostgreSQL is the required database. SQLite is not used as a silent development substitute.

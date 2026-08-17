@@ -1,0 +1,2 @@
+"""EduVault backend application package."""
+

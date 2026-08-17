@@ -1,0 +1,40 @@
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Boolean, Enum, String, text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.enums import UserRole
+from app.db.base_class import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.download_history import DownloadHistory
+    from app.models.resource import Resource
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    hashed_password: Mapped[str] = mapped_column(String(255))
+    role: Mapped[UserRole] = mapped_column(
+        Enum(UserRole, name="user_role", values_callable=lambda enum: [item.value for item in enum]),
+        default=UserRole.STUDENT,
+        server_default=UserRole.STUDENT.value,
+        index=True,
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
+
+    uploaded_resources: Mapped[list["Resource"]] = relationship(
+        back_populates="uploader", foreign_keys="Resource.uploader_id"
+    )
+    approved_resources: Mapped[list["Resource"]] = relationship(
+        back_populates="approver", foreign_keys="Resource.approved_by"
+    )
+    download_history: Mapped[list["DownloadHistory"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
