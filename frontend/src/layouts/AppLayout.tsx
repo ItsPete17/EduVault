@@ -1,37 +1,49 @@
 import {
   Bell,
-  Bookmark,
-  ChevronDown,
+  Files,
   History,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   Menu,
   Search,
+  ShieldCheck,
   UploadCloud,
   X,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { BrandLogo } from '@/components/brand-logo'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/auth-context'
 import { useHealth } from '@/hooks/use-health'
 import { cn } from '@/lib/utils'
+import type { AuthUser, UserRole } from '@/types/auth'
 
-const navigation = [
-  { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'Library', to: '/library', icon: Search },
-]
+const roleNavigation = {
+  student: [{ label: 'Download History', icon: History }],
+  lecturer: [
+    { label: 'My Resources', icon: Files },
+    { label: 'Upload', icon: UploadCloud },
+  ],
+  admin: [{ label: 'Admin area', icon: ShieldCheck }],
+} satisfies Record<UserRole, { label: string; icon: typeof History }[]>
 
-const preparedNavigation = [
-  { label: 'My Resources', icon: Bookmark },
-  { label: 'Upload', icon: UploadCloud },
-  { label: 'Download History', icon: History },
-]
-
-const pageCopy: Record<string, { title: string; description: string }> = {
-  '/dashboard': { title: 'Overview', description: 'Welcome back, Alex.' },
-  '/library': { title: 'Resource Library', description: 'Discover trusted learning materials.' },
+const roleLabels: Record<UserRole, string> = {
+  student: 'Student',
+  lecturer: 'Lecturer',
+  admin: 'Administrator',
+}
+function initials(fullName: string): string {
+  return fullName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
 }
 
 function ApiStatus() {
@@ -51,13 +63,35 @@ function ApiStatus() {
   )
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function UserPanel({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{initials(user.fullName)}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-semibold text-white">{user.fullName}</p>
+        <p className="truncate text-[11px] text-sidebar-muted">{roleLabels[user.role]}</p>
+      </div>
+      <button type="button" onClick={onLogout} className="grid size-8 place-items-center rounded-lg text-sidebar-muted transition hover:bg-white/10 hover:text-white" aria-label="Sign out" title="Sign out">
+        <LogOut className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null; onNavigate?: () => void; onLogout: () => void }) {
+  const primaryNavigation = user
+    ? [
+        { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
+        { label: 'Library', to: '/library', icon: Search },
+      ]
+    : [{ label: 'Library', to: '/library', icon: Search }]
+
   return (
     <div className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground">
       <div className="flex h-11 items-center px-2"><BrandLogo inverse /></div>
       <nav className="mt-6 space-y-1" aria-label="Workspace navigation">
         <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-muted">Workspace</p>
-        {navigation.map(({ label, to, icon: Icon }) => (
+        {primaryNavigation.map(({ label, to, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -71,31 +105,36 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </NavLink>
         ))}
 
-        <p className="mb-2 mt-7 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-muted">Personal</p>
-        {preparedNavigation.map(({ label, icon: Icon }) => (
-          <button
-            key={label}
-            type="button"
-            disabled
-            title={`${label} will be available in a later phase`}
-            className="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-sidebar-muted"
-          >
-            <Icon className="size-[18px]" aria-hidden="true" /> {label}
-            <span className="ml-auto text-[9px] font-bold uppercase tracking-wider">Soon</span>
-          </button>
-        ))}
+        {user && (
+          <>
+            <p className="mb-2 mt-7 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-muted">{roleLabels[user.role]} tools</p>
+            {roleNavigation[user.role].map(({ label, icon: Icon }) => (
+              <button
+                key={label}
+                type="button"
+                disabled
+                title={`${label} will be available in a later phase`}
+                className="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-sidebar-muted"
+              >
+                <Icon className="size-[18px]" aria-hidden="true" /> {label}
+                <span className="ml-auto text-[9px] font-bold uppercase tracking-wider">Soon</span>
+              </button>
+            ))}
+          </>
+        )}
       </nav>
 
       <div className="mt-auto space-y-3">
         <ApiStatus />
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">AJ</span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-white">Alex Johnson</p>
-            <p className="truncate text-[11px] text-sidebar-muted">Student</p>
+        {user ? (
+          <UserPanel user={user} onLogout={onLogout} />
+        ) : (
+          <div className="rounded-lg border border-white/8 p-3">
+            <p className="text-xs font-semibold text-white">Your workspace</p>
+            <p className="mt-1 text-[11px] leading-4 text-sidebar-muted">Sign in to open your dashboard and personal tools.</p>
+            <Button asChild size="sm" className="mt-3 w-full" onClick={onNavigate}><Link to="/login"><LogIn aria-hidden="true" /> Sign in</Link></Button>
           </div>
-          <ChevronDown className="size-4 text-sidebar-muted" aria-hidden="true" />
-        </div>
+        )}
       </div>
     </div>
   )
@@ -104,11 +143,22 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
-  const copy = pageCopy[location.pathname] ?? pageCopy['/dashboard']
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  const firstName = user?.fullName.split(' ')[0]
+  const pageCopy = location.pathname === '/library'
+    ? { title: 'Resource Library', description: 'Discover trusted learning materials.' }
+    : { title: 'Overview', description: firstName ? `Welcome back, ${firstName}.` : 'Your learning workspace.' }
+
+  const handleLogout = () => {
+    logout()
+    setMobileOpen(false)
+    navigate('/login', { replace: true })
+  }
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] lg:block"><SidebarContent /></aside>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] lg:block"><SidebarContent user={user} onLogout={handleLogout} /></aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -117,7 +167,7 @@ export function AppLayout() {
             <button type="button" onClick={() => setMobileOpen(false)} className="absolute right-3 top-4 z-10 grid size-9 place-items-center rounded-lg text-sidebar-foreground hover:bg-white/10" aria-label="Close menu">
               <X className="size-5" aria-hidden="true" />
             </button>
-            <SidebarContent onNavigate={() => setMobileOpen(false)} />
+            <SidebarContent user={user} onNavigate={() => setMobileOpen(false)} onLogout={handleLogout} />
           </aside>
         </div>
       )}
@@ -128,8 +178,8 @@ export function AppLayout() {
             <Menu aria-hidden="true" />
           </Button>
           <div>
-            <h1 className="text-[15px] font-semibold text-foreground sm:text-base">{copy.title}</h1>
-            <p className="hidden text-xs text-muted-foreground sm:block">{copy.description}</p>
+            <h1 className="text-[15px] font-semibold text-foreground sm:text-base">{pageCopy.title}</h1>
+            <p className="hidden text-xs text-muted-foreground sm:block">{pageCopy.description}</p>
           </div>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <Link to="/library" className="mr-1 hidden h-10 w-56 items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm text-muted-foreground shadow-sm transition hover:border-primary/40 xl:flex">
@@ -137,10 +187,16 @@ export function AppLayout() {
               <span className="ml-auto rounded border border-border bg-muted px-1.5 py-0.5 text-[10px]">⌘ K</span>
             </Link>
             <ThemeToggle />
-            <Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications will be added later">
-              <Bell aria-hidden="true" />
-            </Button>
-            <span className="ml-1 grid size-9 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground sm:hidden">AJ</span>
+            {user && (
+              <Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications will be added later">
+                <Bell aria-hidden="true" />
+              </Button>
+            )}
+            {user ? (
+              <span className="ml-1 grid size-9 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground lg:hidden">{initials(user.fullName)}</span>
+            ) : (
+              <Button asChild size="sm" className="ml-1"><Link to="/login">Sign in</Link></Button>
+            )}
           </div>
         </header>
 

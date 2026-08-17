@@ -16,12 +16,13 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 ## Phase 2 — Authentication and role-based authorization
 
-- [ ] Registration and login endpoints
-- [ ] Secure password hashing
-- [ ] JWT access/refresh strategy
-- [ ] Student, lecturer, and administrator policies
-- [ ] Protected frontend routes and session state
-- [ ] Authentication tests and security documentation
+- [x] Student registration and OAuth2-compatible login endpoints
+- [x] Argon2 password hashing and safe credential failures
+- [x] Signed JWT access tokens with expiration and invalid-token handling
+- [x] Student, lecturer, and administrator authorization dependencies
+- [x] Protected frontend routes, persisted session state, and logout
+- [x] Role-aware account/navigation UI and initial administrator bootstrap
+- [x] Isolated authentication tests and security documentation
 
 ## Phase 3 — Categories, subjects, and learning-resource CRUD
 
@@ -70,4 +71,3 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 - [ ] Performance and database-index review
 - [ ] Deployment configuration and backup plan
 - [ ] Final report, diagrams, presentation, and demonstration script
-

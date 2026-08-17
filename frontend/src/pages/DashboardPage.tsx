@@ -14,6 +14,7 @@ import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { mockResources } from '@/data/mock-resources'
+import { useAuth } from '@/features/auth/auth-context'
 import { useHealth } from '@/hooks/use-health'
 import { cn } from '@/lib/utils'
 
@@ -55,14 +56,21 @@ function IntegrationCard() {
 }
 
 export function DashboardPage() {
+  const { user } = useAuth()
   const recentResources = mockResources.slice(0, 4)
+  const firstName = user?.fullName.split(' ')[0] ?? 'there'
+  const today = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date())
 
   return (
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-primary">Tuesday, August 18</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-3xl">Good morning, Alex.</h2>
+          <p className="text-sm font-medium text-primary">{today}</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-3xl">Welcome back, {firstName}.</h2>
           <p className="mt-2 text-sm text-muted-foreground">Here’s what’s happening in your learning workspace.</p>
         </div>
         <Button asChild><Link to="/library"><Search aria-hidden="true" /> Browse resources</Link></Button>
@@ -129,4 +137,3 @@ export function DashboardPage() {
     </div>
   )
 }
-

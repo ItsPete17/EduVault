@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +24,12 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @model_validator(mode="after")
+    def require_secure_production_secret(self) -> "Settings":
+        if self.app_env.casefold() not in {"development", "test"} and len(self.secret_key) < 32:
+            raise ValueError("SECRET_KEY must contain at least 32 characters outside development")
+        return self
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -31,4 +37,3 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-

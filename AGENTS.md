@@ -19,6 +19,9 @@ EduVault is a university Digital Learning Resource Management System for student
 - Keep FastAPI routers, schemas, services, repositories, and models in their existing modules. Do not grow `main.py` into a feature module.
 - Preserve the private storage boundary; never expose all uploads as a public static folder.
 - Keep secrets out of Git. Update `.env.example` when configuration changes.
+- Public registration must always create students; role elevation belongs to authorized backend/admin flows.
+- Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
+- Hash passwords with the shared Argon2 security helper and never expose password hashes or complete tokens.
 - Add dependencies only when they have a clear purpose.
 - Do not silently remove working behavior or overwrite unrelated user changes.
 - Run relevant build, lint, import, migration, and test checks after changes.
@@ -27,4 +30,3 @@ EduVault is a university Digital Learning Resource Management System for student
 ## Design direction
 
 Maintain a modern, clean, premium academic product: generous spacing, strong typography, restrained color, subtle borders and shadows, accessible focus states, responsive layouts, and Lucide icons. Preserve light, dark, and system themes through semantic CSS tokens. Avoid Bootstrap-like styling, neon effects, excessive gradients, emoji icons, and decorative clutter.
-

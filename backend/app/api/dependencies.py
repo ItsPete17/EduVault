@@ -1,0 +1,58 @@
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jwt.exceptions import InvalidTokenError
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.enums import UserRole
+from app.core.security import decode_access_token
+from app.db.session import get_db
+from app.models.user import User
+from app.repositories.user import SQLAlchemyUserRepository, UserRepository
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/login")
+
+
+def get_user_repository(db: Annotated[Session, Depends(get_db)]) -> UserRepository:
+    return SQLAlchemyUserRepository(db)
+
+
+def authentication_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    users: Annotated[UserRepository, Depends(get_user_repository)],
+) -> User:
+    try:
+        user_id, _ = decode_access_token(token)
+    except InvalidTokenError as exc:
+        raise authentication_error() from exc
+
+    user = users.get_by_id(user_id)
+    if user is None or not user.is_active:
+        raise authentication_error()
+    return user
+
+
+def require_roles(*allowed_roles: UserRole) -> Callable[..., User]:
+    allowed = frozenset(allowed_roles)
+
+    def role_checker(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+        if current_user.role not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to perform this action",
+            )
+        return current_user
+
+    return role_checker
+

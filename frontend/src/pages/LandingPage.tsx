@@ -17,6 +17,7 @@ import { BrandLogo } from '@/components/brand-logo'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/auth-context'
 
 const previewResources = [
   { title: 'ERD and Normalization Guide', subject: 'Database Systems', type: 'PDF', size: '4.2 MB', icon: FileText, tone: 'bg-danger-soft text-danger' },
@@ -32,6 +33,9 @@ const benefits = [
 ]
 
 export function LandingPage() {
+  const { status } = useAuth()
+  const signedIn = status === 'authenticated'
+
   return (
     <div className="min-h-screen overflow-hidden bg-background">
       <header className="relative z-20 border-b border-border/80 bg-background/90 backdrop-blur-xl">
@@ -44,7 +48,7 @@ export function LandingPage() {
           </nav>
           <div className="flex items-center gap-1.5">
             <ThemeToggle />
-            <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link to="/login">Sign in</Link></Button>
+            <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link to={signedIn ? '/dashboard' : '/login'}>{signedIn ? 'Dashboard' : 'Sign in'}</Link></Button>
             <Button asChild className="ml-1"><Link to="/library">Browse library</Link></Button>
           </div>
         </div>
@@ -67,7 +71,7 @@ export function LandingPage() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg"><Link to="/library">Browse Library <ArrowRight aria-hidden="true" /></Link></Button>
-                <Button asChild size="lg" variant="secondary"><Link to="/login">Sign In</Link></Button>
+                <Button asChild size="lg" variant="secondary"><Link to={signedIn ? '/dashboard' : '/login'}>{signedIn ? 'Open Dashboard' : 'Sign In'}</Link></Button>
               </div>
               <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
                 {['Curated by lecturers', 'Organized by subject', 'Accessible anywhere'].map((item) => (
@@ -149,4 +153,3 @@ export function LandingPage() {
     </div>
   )
 }
-

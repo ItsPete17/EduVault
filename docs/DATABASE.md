@@ -84,6 +84,8 @@ erDiagram
 
 Stores account identity and the `student`, `lecturer`, or `admin` role. Passwords will only be stored as strong hashes. A user can upload resources, approve resources when authorized, and have many download records. Email is unique and indexed.
 
+Phase 2 stores Argon2 hashes in `hashed_password` and uses the existing role enum. Public registration always writes `student`; the administrator bootstrap is the only current role-creation path outside direct database administration. Authentication required no schema change, so no Phase 2 migration was added.
+
 ### Category
 
 Describes a resource format or teaching purpose such as Lecture Notes, Slides, Assignments, References, or Lab Materials. Both name and URL-friendly slug are unique.
@@ -115,7 +117,7 @@ Records which user downloaded which resource and when. It supports a student's h
 
 ## Migration workflow
 
-The first revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. From `backend`:
+The current schema revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. From `backend`:
 
 ```powershell
 python -m alembic upgrade head
