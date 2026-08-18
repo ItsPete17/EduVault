@@ -8,6 +8,7 @@ from app.db.base_class import Base
 
 if TYPE_CHECKING:
     from app.models.resource import Resource
+    from app.models.resource_file import ResourceFile
     from app.models.user import User
 
 
@@ -20,9 +21,13 @@ class DownloadHistory(Base):
     resource_id: Mapped[int] = mapped_column(
         ForeignKey("resources.id", ondelete="CASCADE"), index=True
     )
+    resource_file_id: Mapped[int | None] = mapped_column(
+        ForeignKey("resource_files.id", ondelete="SET NULL"), index=True
+    )
     downloaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
     user: Mapped["User"] = relationship(back_populates="download_history")
     resource: Mapped["Resource"] = relationship(back_populates="downloads")
+    file: Mapped["ResourceFile | None"] = relationship(back_populates="downloads")

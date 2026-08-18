@@ -3,6 +3,7 @@ import {
   Archive,
   CheckCircle2,
   Download,
+  Eye,
   FileArchive,
   FileText,
   FileVideo,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import {
   useEffect,
+  useCallback,
   useRef,
   useState,
   type ChangeEvent,
@@ -21,6 +23,7 @@ import {
 } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
+import { PdfPreviewDialog } from '@/components/pdf-preview-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/auth-context'
@@ -84,9 +87,11 @@ export function AttachmentManager({
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
+  const [previewFile, setPreviewFile] = useState<ResourceFile | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [refresh, setRefresh] = useState(0)
+  const closePreview = useCallback(() => setPreviewFile(null), [])
 
   useEffect(() => {
     let active = true
@@ -168,6 +173,7 @@ export function AttachmentManager({
     setError(null)
     try {
       await downloadResourceFile(resource.id, attachment)
+      setNotice(`Download started for “${attachment.originalFilename}” and was added to your history.`)
     } catch (requestError) {
       setError((requestError as Error).message)
     } finally {
@@ -204,6 +210,7 @@ export function AttachmentManager({
   const accept = policy?.allowedExtensions.map((extension) => `.${extension}`).join(',')
 
   return (
+    <>
     <section className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-7" aria-labelledby="attachments-heading">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
@@ -310,12 +317,15 @@ export function AttachmentManager({
                   </div>
                   <div className="flex flex-wrap gap-2 sm:justify-end">
                     {canDownload ? (
-                      <Button type="button" variant="secondary" size="sm" onClick={() => handleDownload(attachment)} disabled={downloadingId === attachment.id}>
-                        {downloadingId === attachment.id ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
-                        {downloadingId === attachment.id ? 'Preparing…' : 'Download'}
-                      </Button>
+                      <>
+                        {attachment.extension === 'pdf' && <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewFile(attachment)}><Eye aria-hidden="true" /> Preview</Button>}
+                        <Button type="button" variant="secondary" size="sm" onClick={() => handleDownload(attachment)} disabled={downloadingId === attachment.id}>
+                          {downloadingId === attachment.id ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+                          {downloadingId === attachment.id ? 'Preparing…' : 'Download'}
+                        </Button>
+                      </>
                     ) : !user && resource.status === 'approved' ? (
-                      <Button asChild variant="secondary" size="sm"><Link to="/login" state={{ from: location.pathname }}><Download aria-hidden="true" /> Sign in to download</Link></Button>
+                      <Button asChild variant="secondary" size="sm"><Link to="/login" state={{ from: location.pathname }}>{attachment.extension === 'pdf' ? <Eye aria-hidden="true" /> : <Download aria-hidden="true" />} {attachment.extension === 'pdf' ? 'Sign in to preview or download' : 'Sign in to download'}</Link></Button>
                     ) : (
                       <span className="inline-flex h-8 items-center rounded-md bg-muted px-3 text-xs font-semibold text-muted-foreground">Download unavailable</span>
                     )}
@@ -341,5 +351,13 @@ export function AttachmentManager({
         )}
       </div>
     </section>
+    <PdfPreviewDialog
+      resourceId={resource.id}
+      file={previewFile}
+      onClose={closePreview}
+      onDownload={handleDownload}
+      downloading={previewFile ? downloadingId === previewFile.id : false}
+    />
+    </>
   )
 }

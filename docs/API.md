@@ -316,7 +316,15 @@ Authentication is always required. The server streams the private object directl
 | Lecturer | Approved resources plus own pending/rejected resources |
 | Admin | Administratively visible resources, including archived records |
 
-Both `file_id` and `resource_id` must match the same row. Mismatches return `404`, preventing cross-resource IDOR. A database row whose physical object is missing returns the controlled `Attachment file is unavailable.` error and logs its internal details server-side. Phase 4 does not create `DownloadHistory` rows.
+Both `file_id` and `resource_id` must match the same row. Mismatches return `404`, preventing cross-resource IDOR. A database row whose physical object is missing returns the controlled `Attachment file is unavailable.` error and logs its internal details server-side.
+
+Phase 6 records exactly one `DownloadHistory` row after authorization and a successful private-object open, before the response stream begins. If persistence fails, the stream is closed and no bytes are transferred. Repeating the request creates another event. Anonymous, forbidden, mismatched, missing-record, and missing-physical-file requests create no event.
+
+### `GET /api/v1/resources/{resource_id}/files/{file_id}/preview`
+
+Authentication is always required. Only PDF attachments are supported. The endpoint uses the same resource-visibility and IDOR policy as download, but returns `Content-Type: application/pdf` and an inline `Content-Disposition` suitable for an embedded viewer. A non-PDF request returns `422`.
+
+The frontend fetches this stream with the authenticated Axios client, creates a temporary browser Blob URL, and revokes it when the preview closes or changes. JWTs are never included in a URL. Previewing does not create a `DownloadHistory` event; the preview dialog's explicit **Download** action uses the standard download endpoint and does create one.
 
 ### `DELETE /api/v1/resources/{resource_id}/files/{file_id}`
 
@@ -330,6 +338,53 @@ Typical controlled attachment errors include:
 - `You do not have permission to attach files to this resource.`
 - `This resource is archived and cannot be modified.`
 - `Attachment not found.`
+
+## Personal download history
+
+### `GET /api/v1/download-history`
+
+Requires any active authenticated role. The backend always derives the owner from the current JWT-backed user; a supplied `user_id` query value is ignored and cannot broaden the result. Users can never query another user's history.
+
+Supported query parameters:
+
+| Parameter | Meaning |
+| --- | --- |
+| `search` | Case-insensitive resource-title or current attachment-filename search, trimmed, maximum 200 characters |
+| `page` | 1-based page, default `1` |
+| `size` | Page size, default `20`, maximum `100` |
+| `sort` | `newest` or `oldest`; default `newest` |
+
+The search query escapes SQL wildcard characters and uses parameter-bound SQLAlchemy expressions. Each item includes the event ID and timestamp, a resource summary with status/category/subject, and the attachment summary when it still exists:
+
+```json
+{
+  "items": [
+    {
+      "id": 12,
+      "downloaded_at": "2026-08-18T16:20:00Z",
+      "resource": {
+        "id": 7,
+        "title": "Database Normalization Guide",
+        "status": "approved",
+        "category": { "id": 1, "name": "Lecture Notes", "slug": "lecture-notes" },
+        "subject": { "id": 1, "name": "Database Systems", "code": "DBS301" }
+      },
+      "file": {
+        "id": 14,
+        "original_filename": "normalization-guide.pdf",
+        "extension": "pdf",
+        "file_size": 760214
+      }
+    }
+  ],
+  "page": 1,
+  "size": 20,
+  "total": 1,
+  "pages": 1
+}
+```
+
+Resource archival retains the event and resource summary. Attachment deletion also retains the event but returns `"file": null`, because the nullable foreign key uses `ON DELETE SET NULL`. Stored filenames, private storage keys, uploader internals, password hashes, and tokens are never exposed.
 
 ## Development commands
 
@@ -345,5 +400,4 @@ The development-only approval helper described in the README is environment-guar
 
 ## Planned endpoint groups — not implemented
 
-- `/downloads` — later download-history queries and records
 - `/users` — later authorized user/role administration

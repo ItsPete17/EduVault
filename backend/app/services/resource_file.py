@@ -10,6 +10,7 @@ from app.core.enums import ResourceStatus, UserRole
 from app.core.exceptions import (
     ConflictError,
     FileTooLargeError,
+    FileValidationError,
     ForbiddenError,
     NotFoundError,
     ResourceFilePersistenceError,
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class AttachmentDownload:
+    resource: Resource
     attachment: ResourceFile
     stream: BinaryIO
 
@@ -105,9 +107,23 @@ class ResourceFileService:
     def open_download(
         self, user: User, resource_id: int, file_id: int
     ) -> AttachmentDownload:
+        return self._open_authorized(user, resource_id, file_id, preview=False)
+
+    def open_preview(
+        self, user: User, resource_id: int, file_id: int
+    ) -> AttachmentDownload:
+        return self._open_authorized(user, resource_id, file_id, preview=True)
+
+    def _open_authorized(
+        self, user: User, resource_id: int, file_id: int, *, preview: bool
+    ) -> AttachmentDownload:
         resource = self._get_resource(resource_id)
         self._require_download_access(resource, user)
         attachment = self._get_attachment(resource_id, file_id)
+        if preview and not (
+            attachment.extension == "pdf" and attachment.mime_type == "application/pdf"
+        ):
+            raise FileValidationError("This PDF is not available for preview.")
         try:
             stream = self.storage.open(attachment.storage_path)
         except FileNotFoundError as exc:
@@ -118,7 +134,7 @@ class ResourceFileService:
                 attachment.storage_path,
             )
             raise NotFoundError("Attachment file is unavailable.") from exc
-        return AttachmentDownload(attachment=attachment, stream=stream)
+        return AttachmentDownload(resource=resource, attachment=attachment, stream=stream)
 
     def delete(self, user: User, resource_id: int, file_id: int) -> None:
         resource = self._get_resource(resource_id)

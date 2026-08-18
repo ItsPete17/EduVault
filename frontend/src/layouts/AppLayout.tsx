@@ -2,6 +2,7 @@ import {
   Bell,
   ClipboardCheck,
   Files,
+  History,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -86,6 +87,7 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
     ? [
         { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
         { label: 'Library', to: '/library', icon: Search },
+        { label: 'Download History', to: '/download-history', icon: History },
       ]
     : [{ label: 'Library', to: '/library', icon: Search }]
 
@@ -152,6 +154,8 @@ export function AppLayout() {
   const firstName = user?.fullName.split(' ')[0]
   const pageCopy = location.pathname === '/library'
     ? { title: 'Resource Library', description: 'Discover approved learning materials.' }
+    : location.pathname === '/download-history'
+      ? { title: 'Download History', description: 'Review your personal file-transfer activity.' }
     : location.pathname === '/my-resources'
       ? { title: 'My Resources', description: 'Manage your learning-resource metadata.' }
       : location.pathname === '/resources/new'

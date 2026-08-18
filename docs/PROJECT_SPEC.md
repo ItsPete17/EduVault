@@ -69,7 +69,7 @@ Only approved resources appear in the public/student library. Metadata edits and
 - **Resource:** title, description, uploader, classification, moderation state, and review information
 - **ResourceFile:** private storage metadata for one file attached to a resource
 - **ResourceReview:** immutable administrator decision, reason, reviewer, and decision time for a resource
-- **DownloadHistory:** audit record connecting a user, resource, and download time
+- **DownloadHistory:** immutable personal transfer event connecting a user, resource, optional attachment, and download time
 
 ## Architecture
 
@@ -86,6 +86,8 @@ PostgreSQL   Private file storage
 
 The system is a modular monolith, not a microservice system. FastAPI controls every physical-file download; the local storage directory is never mounted publicly. PostgreSQL stores attachment metadata while generated UUID filenames and bytes remain behind the storage service boundary, allowing a future S3-compatible implementation without changing resource business logic.
 
-Phase 4 accepts PDF, legacy Word/PowerPoint, OOXML Word/PowerPoint, ZIP, and MP4 files. It performs extension, declared-MIME, and structure/signature checks while streaming through temporary storage. Antivirus scanning, inline document previews, video streaming, and download-history recording are explicitly outside this phase.
+Phase 4 accepts PDF, legacy Word/PowerPoint, OOXML Word/PowerPoint, ZIP, and MP4 files. It performs extension, declared-MIME, and structure/signature checks while streaming through temporary storage. Antivirus scanning and video streaming remain outside the current scope.
 
-Phase 5 provides a pending-only administrator queue, complete resource/attachment review, approve and reject actions, permanent decision timelines, and role-scoped dashboard counts. PostgreSQL row locking prevents stale concurrent decisions, and resource-state changes and audit inserts are atomic. Notifications, previews, download analytics, and editable review history remain outside this phase.
+Phase 5 provides a pending-only administrator queue, complete resource/attachment review, approve and reject actions, permanent decision timelines, and role-scoped dashboard counts. PostgreSQL row locking prevents stale concurrent decisions, and resource-state changes and audit inserts are atomic. Review history remains immutable.
+
+Phase 6 uses the same backend authorization policy for preview and download. PDF previews are authenticated inline streams fetched by Axios and displayed through short-lived browser Blob URLs; credentials never appear in a URL and previewing never creates a history event. An explicit download creates exactly one `DownloadHistory` row after authorization and a successful private-object open, before streaming begins. Users can query only their own searchable, sortable, paginated history. Resource archival retains events, and attachment deletion sets the optional attachment reference to null rather than deleting the event.

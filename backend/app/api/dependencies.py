@@ -12,6 +12,10 @@ from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.user import User
 from app.repositories.catalog import CatalogRepository, SQLAlchemyCatalogRepository
+from app.repositories.download_history import (
+    DownloadHistoryRepository,
+    SQLAlchemyDownloadHistoryRepository,
+)
 from app.repositories.resource import ResourceRepository, SQLAlchemyResourceRepository
 from app.repositories.resource_file import (
     ResourceFileRepository,
@@ -47,6 +51,12 @@ def get_resource_file_repository(
 
 def get_review_repository(db: Annotated[Session, Depends(get_db)]) -> ReviewRepository:
     return SQLAlchemyReviewRepository(db)
+
+
+def get_download_history_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> DownloadHistoryRepository:
+    return SQLAlchemyDownloadHistoryRepository(db)
 
 
 def get_storage_service() -> StorageService:

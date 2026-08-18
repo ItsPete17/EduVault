@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base_class import Base
 
 if TYPE_CHECKING:
+    from app.models.download_history import DownloadHistory
     from app.models.resource import Resource
 
 
@@ -31,3 +32,6 @@ class ResourceFile(Base):
     )
 
     resource: Mapped["Resource"] = relationship(back_populates="files")
+    downloads: Mapped[list["DownloadHistory"]] = relationship(
+        back_populates="file", passive_deletes=True
+    )

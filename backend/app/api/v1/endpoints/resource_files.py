@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, UploadFile, status
 from fastapi.responses import Response, StreamingResponse
 
 from app.api.dependencies import (
+    get_download_history_repository,
     get_optional_current_user,
     get_resource_file_repository,
     get_resource_repository,
@@ -17,9 +18,11 @@ from app.core.config import settings
 from app.core.enums import UserRole
 from app.models.resource_file import ResourceFile
 from app.models.user import User
+from app.repositories.download_history import DownloadHistoryRepository
 from app.repositories.resource import ResourceRepository
 from app.repositories.resource_file import ResourceFileRepository
 from app.schemas.resource_file import ResourceFilePolicy, ResourceFileRead
+from app.services.download_history import DownloadHistoryService
 from app.services.file_validation import FileValidator
 from app.services.resource_file import ResourceFileService
 from app.services.storage import CHUNK_SIZE, StorageService
@@ -52,13 +55,15 @@ def stream_chunks(stream: BinaryIO) -> Iterator[bytes]:
         stream.close()
 
 
-def content_disposition(filename: str, extension: str) -> str:
+def content_disposition(
+    filename: str, extension: str, *, disposition: str = "attachment"
+) -> str:
     ascii_name = unicodedata.normalize("NFKD", filename).encode("ascii", "ignore").decode()
     ascii_name = "".join(
         character for character in ascii_name if character >= " " and character not in {'"', "\\"}
     ).strip()
     fallback = ascii_name or f"attachment.{extension}"
-    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
+    return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
 
 
 @router.get("/file-policy", response_model=ResourceFilePolicy, summary="Read attachment policy")
@@ -109,12 +114,22 @@ def download_resource_file(
     file_id: int,
     resources: Annotated[ResourceRepository, Depends(get_resource_repository)],
     files: Annotated[ResourceFileRepository, Depends(get_resource_file_repository)],
+    history: Annotated[
+        DownloadHistoryRepository, Depends(get_download_history_repository)
+    ],
     storage: Annotated[StorageService, Depends(get_storage_service)],
     current_user: Annotated[User, Depends(authenticated_user)],
 ) -> StreamingResponse:
     download = get_service(resources, files, storage).open_download(
         current_user, resource_id, file_id
     )
+    try:
+        DownloadHistoryService(history).record_transfer(
+            current_user, download.resource, download.attachment
+        )
+    except Exception:
+        download.stream.close()
+        raise
     attachment = download.attachment
     return StreamingResponse(
         stream_chunks(download.stream),
@@ -122,6 +137,34 @@ def download_resource_file(
         headers={
             "Content-Disposition": content_disposition(
                 attachment.original_filename, attachment.extension
+            ),
+            "Content-Length": str(attachment.file_size),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/{resource_id}/files/{file_id}/preview")
+def preview_resource_file(
+    resource_id: int,
+    file_id: int,
+    resources: Annotated[ResourceRepository, Depends(get_resource_repository)],
+    files: Annotated[ResourceFileRepository, Depends(get_resource_file_repository)],
+    storage: Annotated[StorageService, Depends(get_storage_service)],
+    current_user: Annotated[User, Depends(authenticated_user)],
+) -> StreamingResponse:
+    preview = get_service(resources, files, storage).open_preview(
+        current_user, resource_id, file_id
+    )
+    attachment = preview.attachment
+    return StreamingResponse(
+        stream_chunks(preview.stream),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": content_disposition(
+                attachment.original_filename,
+                attachment.extension,
+                disposition="inline",
             ),
             "Content-Length": str(attachment.file_size),
             "X-Content-Type-Options": "nosniff",

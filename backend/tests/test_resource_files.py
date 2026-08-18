@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from app.api.dependencies import (
     get_catalog_repository,
+    get_download_history_repository,
     get_resource_file_repository,
     get_resource_repository,
     get_storage_service,
@@ -27,6 +28,7 @@ from app.services.catalog import CatalogService
 from app.services.storage import LocalStorageService
 from tests.fakes import (
     InMemoryCatalogRepository,
+    InMemoryDownloadHistoryRepository,
     InMemoryResourceFileRepository,
     InMemoryResourceRepository,
     InMemoryUserRepository,
@@ -91,6 +93,7 @@ class FileContext:
     users: InMemoryUserRepository
     resources: InMemoryResourceRepository
     files: InMemoryResourceFileRepository
+    history: InMemoryDownloadHistoryRepository
     storage: LocalStorageService
     storage_root: Path
     student: User
@@ -134,17 +137,20 @@ def context(tmp_path: Path) -> FileContext:
     resource = make_resource(lecturer, "Normalization Guide")
     other_resource = make_resource(other_lecturer, "Networks Guide")
     files = InMemoryResourceFileRepository(resources)
+    history = InMemoryDownloadHistoryRepository(resources, files)
     storage_root = tmp_path / "private-storage"
     storage = LocalStorageService(storage_root)
     app.dependency_overrides[get_user_repository] = lambda: users
     app.dependency_overrides[get_catalog_repository] = lambda: catalog
     app.dependency_overrides[get_resource_repository] = lambda: resources
     app.dependency_overrides[get_resource_file_repository] = lambda: files
+    app.dependency_overrides[get_download_history_repository] = lambda: history
     app.dependency_overrides[get_storage_service] = lambda: storage
     yield FileContext(
         users=users,
         resources=resources,
         files=files,
+        history=history,
         storage=storage,
         storage_root=storage_root,
         student=student,

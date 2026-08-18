@@ -7,6 +7,7 @@ import { AdminReviewQueuePage } from '@/pages/AdminReviewQueuePage'
 import { CreateResourcePage } from '@/pages/CreateResourcePage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
+import { DownloadHistoryPage } from '@/pages/DownloadHistoryPage'
 import { LandingPage } from '@/pages/LandingPage'
 import { LibraryPage } from '@/pages/LibraryPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/resources/:resourceId" element={<ResourceDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/download-history" element={<DownloadHistoryPage />} />
           <Route element={<RoleRoute allowedRoles={['lecturer']} />}>
             <Route path="/my-resources" element={<MyResourcesPage />} />
           </Route>

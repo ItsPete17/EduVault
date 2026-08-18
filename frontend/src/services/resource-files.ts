@@ -89,6 +89,24 @@ export async function downloadResourceFile(resourceId: number, file: ResourceFil
   }
 }
 
+export async function previewResourceFile(
+  resourceId: number,
+  fileId: number,
+): Promise<string> {
+  try {
+    const response = await apiClient.get<Blob>(
+      `/resources/${resourceId}/files/${fileId}/preview`,
+      { responseType: 'blob', timeout: 0 },
+    )
+    const pdf = response.data.type === 'application/pdf'
+      ? response.data
+      : new Blob([response.data], { type: 'application/pdf' })
+    return URL.createObjectURL(pdf)
+  } catch (error) {
+    throw toApiError(error, 'This PDF is not available for preview.')
+  }
+}
+
 export async function deleteResourceFile(resourceId: number, fileId: number): Promise<void> {
   try {
     await apiClient.delete(`/resources/${resourceId}/files/${fileId}`)

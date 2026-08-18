@@ -6,6 +6,7 @@ import {
   FileClock,
   FileText,
   FolderTree,
+  History,
   Search,
   ShieldCheck,
   SquarePlus,
@@ -20,9 +21,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/auth-context'
 import { useHealth } from '@/hooks/use-health'
 import { cn } from '@/lib/utils'
+import { getDownloadHistory } from '@/services/download-history'
 import { getResourceStats } from '@/services/reviews'
 import { getResources } from '@/services/resources'
-import type { LearningResource, ResourceStats } from '@/types/resource'
+import type { DownloadHistoryItem, LearningResource, ResourceStats } from '@/types/resource'
 
 function IntegrationCard() {
   const health = useHealth()
@@ -53,6 +55,9 @@ export function DashboardPage() {
   const [resources, setResources] = useState<LearningResource[]>([])
   const [total, setTotal] = useState<number | null>(null)
   const [resourceStats, setResourceStats] = useState<ResourceStats | null>(null)
+  const [downloads, setDownloads] = useState<DownloadHistoryItem[]>([])
+  const [downloadTotal, setDownloadTotal] = useState<number | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(true)
   const [loading, setLoading] = useState(true)
   const firstName = user?.fullName.split(' ')[0] ?? 'there'
   const today = new Intl.DateTimeFormat('en-US', {
@@ -82,6 +87,25 @@ export function DashboardPage() {
     return () => { active = false }
   }, [user?.role])
 
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    setHistoryLoading(true)
+    getDownloadHistory({ size: 4, sort: 'newest' })
+      .then((result) => {
+        if (!active) return
+        setDownloads(result.items)
+        setDownloadTotal(result.total)
+      })
+      .catch(() => {
+        if (active) setDownloadTotal(null)
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false)
+      })
+    return () => { active = false }
+  }, [user])
+
   const realValue = (value: number | undefined) => value === undefined ? '—' : value.toLocaleString()
   const stats = user?.role === 'admin'
     ? [
@@ -98,8 +122,8 @@ export function DashboardPage() {
           { label: 'My resources', value: realValue(resourceStats?.total), detail: 'All of your resource records', icon: BookOpenText, tone: 'bg-primary-soft text-primary' },
         ]
       : [
-          { label: 'Approved resources', value: total === null ? '—' : total.toLocaleString(), detail: 'Live public catalog', icon: BookOpenText, tone: 'bg-primary-soft text-primary' },
-          { label: 'Catalog records', value: 'Live', detail: 'PostgreSQL-backed', icon: FolderTree, tone: 'bg-success-soft text-success' },
+          { label: 'Downloads', value: downloadTotal === null ? '—' : downloadTotal.toLocaleString(), detail: 'Your authorized file requests', icon: History, tone: 'bg-primary-soft text-primary' },
+          { label: 'Approved resources', value: total === null ? '—' : total.toLocaleString(), detail: 'Live public catalog', icon: BookOpenText, tone: 'bg-success-soft text-success' },
           { label: 'Private attachments', value: 'Secure', detail: 'Authorized downloads only', icon: FileClock, tone: 'bg-warning-soft text-warning' },
           { label: 'Your access', value: 'Student', detail: 'Backend-authorized role', icon: ShieldCheck, tone: 'bg-muted text-muted-foreground' },
         ]
@@ -151,17 +175,25 @@ export function DashboardPage() {
           )}
         </section>
 
+        {user?.role === 'student' ? (
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold text-card-foreground">Recently downloaded</h2><p className="mt-0.5 text-xs text-muted-foreground">Your personal transfer history</p></div><Button asChild variant="ghost" size="sm"><Link to="/download-history">View all <ArrowRight aria-hidden="true" /></Link></Button></div>
+          {historyLoading ? <div className="space-y-3 p-5">{Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-14 rounded-lg" />)}</div> : downloads.length ? <div className="divide-y divide-border">{downloads.map((item) => item.resource.status === 'approved' ? <Link key={item.id} to={`/resources/${item.resource.id}`} className="flex items-center gap-3 px-5 py-4 transition hover:bg-muted/35"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><FileText className="size-4" aria-hidden="true" /></span><div className="min-w-0"><p className="truncate text-sm font-semibold text-card-foreground">{item.resource.title}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{item.file?.originalFilename ?? 'Attachment removed'}</p></div></Link> : <div key={item.id} className="flex items-center gap-3 px-5 py-4"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><FileText className="size-4" aria-hidden="true" /></span><div className="min-w-0"><p className="truncate text-sm font-semibold text-card-foreground">{item.resource.title}</p><p className="mt-1 text-[11px] text-muted-foreground">No longer public</p></div></div>)}</div> : <div className="p-8 text-center"><History className="mx-auto size-5 text-muted-foreground" aria-hidden="true" /><p className="mt-3 text-sm font-semibold text-card-foreground">No downloads yet</p><p className="mt-1 text-xs text-muted-foreground">Your recent files will appear here.</p></div>}
+        </section>
+        ) : (
         <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
           <h2 className="text-sm font-semibold text-card-foreground">Quick actions</h2>
           <p className="mt-1 text-xs text-muted-foreground">Actions available for your current role</p>
           <div className="mt-4 grid gap-2">
             <Button asChild variant="secondary" className="justify-start"><Link to="/library"><Search aria-hidden="true" /> Search the library</Link></Button>
+            <Button asChild variant="secondary" className="justify-start"><Link to="/download-history"><History aria-hidden="true" /> Download history</Link></Button>
             {user?.role === 'lecturer' && <Button asChild variant="secondary" className="justify-start"><Link to="/resources/new"><SquarePlus aria-hidden="true" /> Create resource metadata</Link></Button>}
             {user?.role === 'lecturer' && <Button asChild variant="secondary" className="justify-start"><Link to="/my-resources"><BookOpenText aria-hidden="true" /> Manage my resources</Link></Button>}
             {user?.role === 'admin' && <Button asChild variant="secondary" className="justify-start"><Link to="/admin/catalog"><FolderTree aria-hidden="true" /> Manage catalog</Link></Button>}
             {user?.role === 'admin' && <Button asChild variant="secondary" className="justify-start"><Link to="/admin/reviews"><ClipboardCheck aria-hidden="true" /> Review pending resources</Link></Button>}
           </div>
         </section>
+        )}
       </div>
     </div>
   )

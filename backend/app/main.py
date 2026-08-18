@@ -9,6 +9,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.exceptions import (
     ConflictError,
+    DownloadHistoryPersistenceError,
     FileTooLargeError,
     FileValidationError,
     ForbiddenError,
@@ -31,7 +32,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title=settings.app_name,
     description="REST API for the EduVault learning resource platform.",
-    version="0.5.0",
+    version="0.6.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
@@ -110,6 +111,16 @@ def handle_review_persistence(_: Request, __: ReviewPersistenceError) -> JSONRes
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "The review decision could not be saved safely."},
+    )
+
+
+@app.exception_handler(DownloadHistoryPersistenceError)
+def handle_download_history_persistence(
+    _: Request, __: DownloadHistoryPersistenceError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "The authorized download could not be recorded safely."},
     )
 
 

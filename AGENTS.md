@@ -19,6 +19,9 @@ EduVault is a university Digital Learning Resource Management System for student
 - Keep FastAPI routers, schemas, services, repositories, and models in their existing modules. Do not grow `main.py` into a feature module.
 - Preserve the private storage boundary; never expose all uploads as a public static folder.
 - Generate stored attachment names server-side, keep storage paths out of API schemas, and stream large file operations instead of buffering complete uploads or downloads.
+- Apply the same backend visibility policy to preview and download. PDF previews must remain authenticated, inline, and history-free; never place a JWT in a preview URL.
+- Record exactly one `DownloadHistory` row for each authorized explicit download after the private object is opened and before transfer begins. Repeated downloads are distinct events, and history queries must remain scoped to the current user.
+- Preserve download events when attachments are deleted by keeping the attachment link nullable; never expose stored filenames, storage keys, or internal paths in history responses.
 - Keep secrets out of Git. Update `.env.example` when configuration changes.
 - Public registration must always create students; role elevation belongs to authorized backend/admin flows.
 - Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.

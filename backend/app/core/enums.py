@@ -24,3 +24,8 @@ class ResourceSort(StrEnum):
     OLDEST = "oldest"
     TITLE_ASC = "title_asc"
     TITLE_DESC = "title_desc"
+
+
+class DownloadHistorySort(StrEnum):
+    NEWEST = "newest"
+    OLDEST = "oldest"

@@ -156,7 +156,7 @@ export function ResourceDetailPage() {
           <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
             <span className="grid size-10 place-items-center rounded-lg bg-primary-soft text-primary"><ShieldCheck className="size-5" aria-hidden="true" /></span>
             <h3 className="mt-4 text-sm font-semibold text-card-foreground">Private, authorized files</h3>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">Attachment names are visible with approved metadata. Signing in is always required before a physical file is downloaded.</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">Signing in is required before file content is delivered. PDF previews are temporary and history-free; explicit downloads are recorded in your personal history.</p>
           </section>
           <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Last updated</p>

@@ -1,8 +1,8 @@
 # EduVault
 
-EduVault is a university Digital Learning Resource Management System. Phase 5 adds a complete administrator approval workflow to the PostgreSQL-backed catalog: pending submissions are reviewed with their private attachments, decisions are committed atomically, and every approval or rejection is preserved in an immutable audit history.
+EduVault is a university Digital Learning Resource Management System. Phase 6 completes the student access loop with authenticated inline PDF previews, secure explicit downloads, and a persistent personal download history while preserving the private-storage and administrator-review boundaries from earlier phases.
 
-Inline previews, video streaming, notifications, and download-history recording remain intentionally reserved for later phases.
+Video streaming, notifications, favorites, and aggregate download analytics remain intentionally reserved for later phases.
 
 ## Technology stack
 
@@ -13,7 +13,7 @@ Inline previews, video streaming, notifications, and download-history recording 
 | Database | PostgreSQL with Psycopg 3 |
 | Storage | Private local backend directory behind a replaceable storage service |
 
-## Implemented features — Phases 1–5
+## Implemented features — Phases 1–6
 
 - Responsive landing, dashboard, library, login, registration, resource detail, lecturer, and admin catalog routes
 - Light, dark, and system themes with the existing EduVault visual identity
@@ -27,16 +27,20 @@ Inline previews, video streaming, notifications, and download-history recording 
 - Chunked multipart uploads with a configurable size limit, generated UUID filenames, and temporary-file cleanup
 - Extension, declared MIME, and signature/container validation without a native file-sniffing dependency
 - Public attachment metadata for approved resources and authenticated streaming downloads with IDOR protection
+- Authenticated inline PDF preview through temporary browser Blob URLs with no JWTs in URLs and no preview history events
+- One persistent `DownloadHistory` event per authorized explicit download, linked to its attachment while that attachment exists
+- Self-scoped download-history API and responsive history page with search, sorting, pagination, and retained events after archival or attachment deletion
 - Lecturer/admin attachment management with upload progress, drag-and-drop, friendly errors, and delete confirmation
 - Compensating file cleanup when metadata commits fail and quarantine/restore behavior when deletion commits fail
 - Administrator-only pending queue with server-side search, filters, pagination, sorting, and attachment counts
 - Attachment-gated approval, reasoned rejection, row-locked stale-decision protection, and atomic audit persistence
 - Permanent resource review history for administrators and owning lecturers across edit/resubmission cycles
 - Real administrator and lecturer dashboard counts scoped by role
+- Real student total-download count, recent-download activity, and recent approved resources
 - Administrator catalog management UI with accessible inline editing and deletion confirmation
 - Nested API summaries for category, subject, and uploader data without exposing password hashes
 - Idempotent catalog seed command and safe interactive administrator/lecturer bootstrap commands
-- 141 isolated backend tests plus three optional marked PostgreSQL integration tests (no SQLite substitute)
+- 172 isolated backend tests plus four optional marked PostgreSQL integration tests (no SQLite substitute)
 
 Phase 1 mock resources remain only in `frontend/src/data` as design reference. No production page imports them.
 
@@ -150,6 +154,7 @@ The frontend defaults to `http://127.0.0.1:8000/api/v1`. Change `VITE_API_BASE_U
 | --- | --- |
 | `http://127.0.0.1:5173/library` | Real approved-resource library |
 | `http://127.0.0.1:5173/resources/:id` | Metadata and authorized attachments |
+| `http://127.0.0.1:5173/download-history` | Authenticated user's personal download history |
 | `http://127.0.0.1:5173/my-resources` | Lecturer-owned resource workspace |
 | `http://127.0.0.1:5173/resources/new` | Lecturer/admin metadata creation |
 | `http://127.0.0.1:5173/admin/reviews` | Administrator pending-review queue |
@@ -182,7 +187,7 @@ npm run lint
 npm run build
 ```
 
-The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL catalog, attachment, and review-lifecycle tests, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
+The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL catalog, attachment, review, and download-history lifecycle tests, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
 
 ```powershell
 $env:TEST_DATABASE_URL = 'postgresql+psycopg://eduvault:password@localhost:5432/eduvault_test'
@@ -195,11 +200,12 @@ The test fails closed if `TEST_DATABASE_URL` matches `DATABASE_URL`, is not Post
 
 1. Sign in as a lecturer, create resource metadata, and add a PDF from the resource detail or edit page.
 2. Sign in as an administrator, open **Review Queue**, inspect and download the attachment, then approve the submission.
-3. Sign out and confirm the approved metadata appears in the public library; sign in as a student and download the attachment.
-4. As the lecturer, edit the approved metadata and confirm the resource returns to **Pending review** while the approval remains in **Review history**.
-5. As the administrator, reject the resubmission with meaningful feedback.
-6. As the lecturer, confirm the current feedback and permanent decision timeline are visible, then edit and resubmit again.
-7. Add or delete an attachment from an approved/rejected resource and confirm the current state resets to `pending` without deleting review history.
+3. Sign out and confirm the approved metadata appears in the public library; sign in as a student and preview a PDF, then verify that previewing alone does not add history.
+4. Explicitly download the PDF, open **Download History**, and verify one event appears with its resource and attachment metadata. Download it again and verify a second event appears.
+5. As the lecturer, edit the approved metadata and confirm the resource returns to **Pending review** while the approval remains in **Review history**.
+6. As the administrator, reject the resubmission with meaningful feedback.
+7. As the lecturer, confirm the current feedback and permanent decision timeline are visible, then edit and resubmit again.
+8. Add or delete an attachment from an approved/rejected resource and confirm the current state resets to `pending` without deleting review or download history. Deleted attachment metadata becomes unavailable in the retained download event.
 
 Uploads are not publicly mounted, and API responses omit stored filenames and internal storage paths. Files are validated for format consistency, but malware and antivirus scanning are outside the current student-project scope.
 

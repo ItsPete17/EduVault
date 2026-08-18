@@ -54,18 +54,20 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 - [x] Server-side search, filtering, sorting, and pagination (delivered in Phase 3)
 - [x] Resource metadata detail page (delivered in Phase 3)
-- [ ] Supported PDF preview
+- [x] Authenticated inline PDF preview with temporary Blob URLs
 - [x] Authorized attachment downloads (delivered in Phase 4)
-- [ ] Download history records
-- [ ] Accessible loading, empty, and error states
+- [x] Persistent per-transfer download history records
+- [x] Self-scoped searchable, sortable, paginated download-history view
+- [x] Student download totals and recent-download dashboard activity
+- [x] Accessible loading, empty, and error states
 
 ## Phase 7 — History, analytics, and dashboard improvements
 
-- [ ] Download history views
+- [x] Download history views (delivered in Phase 6)
 - [ ] Saved/favorite resources
 - [x] Lecturer and administrator resource-status summaries (delivered in Phase 5)
-- [~] Useful resource and activity statistics (resource status counts delivered in Phase 5)
-- [~] Replace remaining dashboard mock data (resource panels are API-backed; future activity data remains)
+- [~] Useful resource and activity statistics (role status counts and personal download activity delivered)
+- [x] Replace dashboard mock data with resource and personal download APIs
 
 ## Phase 8 — Testing, hardening, and final-project delivery
 

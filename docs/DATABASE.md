@@ -17,6 +17,7 @@ erDiagram
     RESOURCE ||--o{ RESOURCE_REVIEW : audited_by
     USER ||--o{ DOWNLOAD_HISTORY : creates
     RESOURCE ||--o{ DOWNLOAD_HISTORY : records
+    RESOURCE_FILE |o--o{ DOWNLOAD_HISTORY : transferred_as
 
     USER {
         int id PK
@@ -85,6 +86,7 @@ erDiagram
         int id PK
         int user_id FK
         int resource_id FK
+        int resource_file_id FK
         datetime downloaded_at
     }
 ```
@@ -136,7 +138,9 @@ The table is append-only in the application: there are no update or delete repos
 
 ### DownloadHistory
 
-Records which user downloaded which resource and when. It supports a student's history and later activity/statistics features. Deleting the related user or resource removes dependent history records.
+Records one successful authorized explicit transfer initiation, including the user, resource, requested attachment, and server-assigned time. Previewing a PDF does not create a row. Repeated downloads create repeated rows.
+
+`resource_file_id` is nullable for backward compatibility and uses `ON DELETE SET NULL`. Deleting an attachment therefore preserves the event and its parent resource context while omitting unavailable file metadata from the API. Archiving a resource is only a status transition and also preserves its history. Physical deletion of the related user or resource remains a controlled cascading maintenance behavior.
 
 ## Deletion and moderation rules
 
@@ -144,6 +148,7 @@ Records which user downloaded which resource and when. It supports a student's h
 - Phase 3 category/subject deletion first checks for resource references and returns a conflict instead of relying on a raw foreign-key error.
 - Phase 3 never physically deletes a resource. The model's physical cascade behavior remains available only for future controlled maintenance because API deletion is safe archival.
 - Phase 4 attachment deletion physically removes the `ResourceFile` row and its private object; it never physically deletes the parent `Resource`.
+- Phase 6 attachment deletion sets matching `DownloadHistory.resource_file_id` values to null; it never removes those transfer events.
 - Adding or deleting an attachment resets approved/rejected resources to `pending` and clears `approved_by`, `approved_at`, and `rejection_reason`.
 - Metadata and attachment resets clear only the resource's current review summary; they never rewrite or remove `ResourceReview` audit rows.
 - A row-level lock on the pending resource serializes decisions so a concurrent stale reviewer cannot create a second decision for the same submission state.
@@ -152,7 +157,7 @@ Records which user downloaded which resource and when. It supports a student's h
 
 ## Migration workflow
 
-The current schema head is `20260818_0002`, added by `backend/migrations/versions/20260818_0002_resource_review_history.py`. It follows the untouched initial revision and creates the `review_decision` enum, `resource_reviews` table, foreign keys, and review-history indexes. From `backend`:
+The current schema head is `20260818_0003`, added by `backend/migrations/versions/20260818_0003_download_history_file.py`. It follows the untouched Phase 1 and Phase 5 revisions, adds the nullable attachment foreign key and index, and uses `ON DELETE SET NULL` to retain history safely. From `backend`:
 
 ```powershell
 python -m alembic upgrade head

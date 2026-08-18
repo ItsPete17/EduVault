@@ -2,19 +2,22 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from app.core.enums import ResourceSort, ResourceStatus
+from app.core.enums import DownloadHistorySort, ResourceSort, ResourceStatus
 from app.core.exceptions import (
+    DownloadHistoryPersistenceError,
     DuplicateEmailError,
     ResourceFilePersistenceError,
     ReviewPersistenceError,
 )
 from app.models.category import Category
+from app.models.download_history import DownloadHistory
 from app.models.resource import Resource
 from app.models.resource_file import ResourceFile
 from app.models.resource_review import ResourceReview
 from app.models.subject import Subject
 from app.models.user import User
 from app.schemas.resource import ResourceListQuery
+from app.schemas.download_history import DownloadHistoryQuery
 from app.schemas.review import ReviewQueueQuery
 from app.repositories.resource import ResourceQueueEntry
 
@@ -252,6 +255,7 @@ class InMemoryResourceFileRepository:
         self.next_id = 1
         self.fail_create = False
         self.fail_delete = False
+        self.history_repository: InMemoryDownloadHistoryRepository | None = None
         resources.file_repository = self
 
     def list_for_resource(self, resource_id: int) -> list[ResourceFile]:
@@ -283,7 +287,71 @@ class InMemoryResourceFileRepository:
         if self.fail_delete:
             raise ResourceFilePersistenceError("Simulated delete failure")
         self.files.pop(attachment.id, None)
+        if self.history_repository:
+            self.history_repository.attachment_deleted(attachment.id)
         self.resources.save(resource)
+
+
+class InMemoryDownloadHistoryRepository:
+    """Personal download-history test double with attachment deletion behavior."""
+
+    def __init__(
+        self,
+        resources: InMemoryResourceRepository,
+        files: InMemoryResourceFileRepository,
+    ) -> None:
+        self.resources = resources
+        self.files = files
+        self.history: dict[int, DownloadHistory] = {}
+        self.next_id = 1
+        self.fail_create = False
+        files.history_repository = self
+
+    def create(self, history: DownloadHistory) -> DownloadHistory:
+        if self.fail_create:
+            raise DownloadHistoryPersistenceError("Simulated history failure")
+        history.id = self.next_id
+        history.downloaded_at = datetime.now(timezone.utc)
+        self.next_id += 1
+        self.history[history.id] = history
+        return self._hydrate(history)
+
+    def list_for_user(
+        self, user_id: int, query: DownloadHistoryQuery
+    ) -> tuple[list[DownloadHistory], int]:
+        items = [item for item in self.history.values() if item.user_id == user_id]
+        if query.search:
+            search = query.search.casefold()
+            items = [
+                item
+                for item in items
+                if search in self.resources.get_by_id(item.resource_id).title.casefold()
+                or (
+                    item.resource_file_id in self.files.files
+                    and search
+                    in self.files.files[item.resource_file_id].original_filename.casefold()
+                )
+            ]
+        reverse = query.sort == DownloadHistorySort.NEWEST
+        items.sort(
+            key=lambda item: (item.downloaded_at, item.id),
+            reverse=reverse,
+        )
+        total = len(items)
+        start = (query.page - 1) * query.size
+        return [self._hydrate(item) for item in items[start : start + query.size]], total
+
+    def attachment_deleted(self, file_id: int) -> None:
+        for item in self.history.values():
+            if item.resource_file_id == file_id:
+                item.resource_file_id = None
+                item.file = None
+
+    def _hydrate(self, history: DownloadHistory) -> DownloadHistory:
+        history.user = self.resources.users.users[history.user_id]
+        history.resource = self.resources.get_by_id(history.resource_id)
+        history.file = self.files.files.get(history.resource_file_id)
+        return history
 
 
 class InMemoryReviewRepository:

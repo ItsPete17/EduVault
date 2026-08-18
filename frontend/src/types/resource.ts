@@ -1,6 +1,7 @@
 export type ResourceStatus = 'pending' | 'approved' | 'rejected' | 'archived'
 export type ResourceSort = 'newest' | 'oldest' | 'title_asc' | 'title_desc'
 export type ReviewDecision = 'approved' | 'rejected'
+export type DownloadHistorySort = 'newest' | 'oldest'
 
 export type Category = {
   id: number
@@ -110,4 +111,32 @@ export type ResourceStats = {
   rejected: number
   archived: number
   total: number
+}
+
+export type DownloadHistoryItem = {
+  id: number
+  downloadedAt: string
+  resource: {
+    id: number
+    title: string
+    status: ResourceStatus
+    category: CatalogSummary
+    subject: SubjectSummary
+  }
+  file: Pick<ResourceFile, 'id' | 'originalFilename' | 'extension' | 'fileSize'> | null
+}
+
+export type DownloadHistoryPage = {
+  items: DownloadHistoryItem[]
+  page: number
+  size: number
+  total: number
+  pages: number
+}
+
+export type DownloadHistoryQuery = {
+  search?: string
+  page?: number
+  size?: number
+  sort?: DownloadHistorySort
 }

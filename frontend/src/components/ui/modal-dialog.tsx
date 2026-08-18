@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 const focusableSelector = [
   'button:not([disabled])',
@@ -19,6 +20,7 @@ export function ModalDialog({
   onClose,
   children,
   footer,
+  panelClassName,
 }: {
   open: boolean
   title: string
@@ -26,6 +28,7 @@ export function ModalDialog({
   onClose: () => void
   children?: ReactNode
   footer: ReactNode
+  panelClassName?: string
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -83,7 +86,7 @@ export function ModalDialog({
         aria-labelledby="modal-dialog-title"
         aria-describedby={description ? 'modal-dialog-description' : undefined}
         tabIndex={-1}
-        className="relative z-10 w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl"
+        className={cn('relative z-10 w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl', panelClassName)}
       >
         <div className="flex items-start gap-4 border-b border-border p-5 sm:p-6">
           <div className="min-w-0 flex-1">

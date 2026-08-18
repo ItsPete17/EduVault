@@ -36,3 +36,7 @@ class ReviewValidationError(Exception):
 
 class ReviewPersistenceError(Exception):
     """Raised when a decision and its immutable audit row cannot commit together."""
+
+
+class DownloadHistoryPersistenceError(Exception):
+    """Raised when an authorized transfer event cannot be recorded safely."""
