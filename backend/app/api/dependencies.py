@@ -11,13 +11,26 @@ from app.core.enums import UserRole
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.user import User
+from app.repositories.catalog import CatalogRepository, SQLAlchemyCatalogRepository
+from app.repositories.resource import ResourceRepository, SQLAlchemyResourceRepository
 from app.repositories.user import SQLAlchemyUserRepository, UserRepository
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/login")
+optional_oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl=f"{settings.api_v1_prefix}/auth/login", auto_error=False
+)
 
 
 def get_user_repository(db: Annotated[Session, Depends(get_db)]) -> UserRepository:
     return SQLAlchemyUserRepository(db)
+
+
+def get_catalog_repository(db: Annotated[Session, Depends(get_db)]) -> CatalogRepository:
+    return SQLAlchemyCatalogRepository(db)
+
+
+def get_resource_repository(db: Annotated[Session, Depends(get_db)]) -> ResourceRepository:
+    return SQLAlchemyResourceRepository(db)
 
 
 def authentication_error() -> HTTPException:
@@ -43,6 +56,15 @@ def get_current_user(
     return user
 
 
+def get_optional_current_user(
+    token: Annotated[str | None, Depends(optional_oauth2_scheme)],
+    users: Annotated[UserRepository, Depends(get_user_repository)],
+) -> User | None:
+    if token is None:
+        return None
+    return get_current_user(token=token, users=users)
+
+
 def require_roles(*allowed_roles: UserRole) -> Callable[..., User]:
     allowed = frozenset(allowed_roles)
 
@@ -55,4 +77,3 @@ def require_roles(*allowed_roles: UserRole) -> Callable[..., User]:
         return current_user
 
     return role_checker
-

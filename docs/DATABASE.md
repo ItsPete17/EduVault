@@ -84,7 +84,9 @@ erDiagram
 
 Stores account identity and the `student`, `lecturer`, or `admin` role. Passwords will only be stored as strong hashes. A user can upload resources, approve resources when authorized, and have many download records. Email is unique and indexed.
 
-Phase 2 stores Argon2 hashes in `hashed_password` and uses the existing role enum. Public registration always writes `student`; the administrator bootstrap is the only current role-creation path outside direct database administration. Authentication required no schema change, so no Phase 2 migration was added.
+Phase 2 stores Argon2 hashes in `hashed_password` and uses the existing role enum. Public registration always writes `student`; privileged roles are created only through explicit interactive backend bootstrap commands, not public input. Authentication required no schema change, so no Phase 2 migration was added.
+
+Phase 3 also provides an interactive lecturer bootstrap command for development and demonstrations. It uses the same Argon2 security service and is never exposed as a public registration endpoint.
 
 ### Category
 
@@ -100,6 +102,15 @@ Stores academic metadata and workflow state. The uploader, category, and subject
 
 The `resource_status` PostgreSQL enum allows `pending`, `approved`, `rejected`, and `archived`. A combined status/creation-time index prepares common review and library queries.
 
+Phase 3 applies these lifecycle rules in the service layer:
+
+- new lecturer/administrator metadata starts as `pending`;
+- editing `pending` metadata keeps it pending;
+- editing `rejected` metadata returns it to pending and clears rejection feedback;
+- materially editing `approved` metadata returns it to pending and clears prior approval metadata;
+- `DELETE /api/v1/resources/{id}` archives the row instead of physically deleting it;
+- lecturers cannot edit or restore archived resources.
+
 ### ResourceFile
 
 Stores file metadata separately from the learning resource. It records both the human-facing original filename and an internal unique stored filename. `file_size` cannot be negative. Deleting a resource cascades to its file metadata, while physical file cleanup remains a service responsibility.
@@ -111,13 +122,14 @@ Records which user downloaded which resource and when. It supports a student's h
 ## Deletion and moderation rules
 
 - Users, categories, and subjects referenced by a resource use restrictive or nullable relationships so academic ownership is not silently lost.
-- Deleting a resource cascades to file metadata and download history.
+- Phase 3 category/subject deletion first checks for resource references and returns a conflict instead of relying on a raw foreign-key error.
+- Phase 3 never physically deletes a resource. The model's physical cascade behavior remains available only for future controlled maintenance because API deletion is safe archival.
 - Deleting an approving administrator keeps the resource and sets `approved_by` to null.
 - Resource status and role values are PostgreSQL enums for a small, stable domain vocabulary.
 
 ## Migration workflow
 
-The current schema revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. From `backend`:
+The current schema revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. Phase 3 required no schema changes and intentionally adds no migration. From `backend`:
 
 ```powershell
 python -m alembic upgrade head

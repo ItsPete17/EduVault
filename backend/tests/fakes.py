@@ -1,7 +1,12 @@
 from datetime import datetime, timezone
 
+from app.core.enums import ResourceSort, ResourceStatus
 from app.core.exceptions import DuplicateEmailError
+from app.models.category import Category
+from app.models.resource import Resource
+from app.models.subject import Subject
 from app.models.user import User
+from app.schemas.resource import ResourceListQuery
 
 
 class InMemoryUserRepository:
@@ -28,3 +33,152 @@ class InMemoryUserRepository:
         self.users[user.id] = user
         return user
 
+
+class InMemoryCatalogRepository:
+    """Catalog test double with the same normalization contracts as PostgreSQL queries."""
+
+    def __init__(self) -> None:
+        self.categories: dict[int, Category] = {}
+        self.subjects: dict[int, Subject] = {}
+        self.next_category_id = 1
+        self.next_subject_id = 1
+        self.used_category_ids: set[int] = set()
+        self.used_subject_ids: set[int] = set()
+
+    def list_categories(self) -> list[Category]:
+        return sorted(self.categories.values(), key=lambda item: item.name.casefold())
+
+    def get_category(self, category_id: int) -> Category | None:
+        return self.categories.get(category_id)
+
+    def find_category_by_name(self, name: str) -> Category | None:
+        return next(
+            (item for item in self.categories.values() if item.name.casefold() == name.casefold()),
+            None,
+        )
+
+    def find_category_by_slug(self, slug: str) -> Category | None:
+        return next((item for item in self.categories.values() if item.slug == slug), None)
+
+    def create_category(self, category: Category) -> Category:
+        category.id = self.next_category_id
+        category.created_at = datetime.now(timezone.utc)
+        self.next_category_id += 1
+        self.categories[category.id] = category
+        return category
+
+    def save_category(self, category: Category) -> Category:
+        self.categories[category.id] = category
+        return category
+
+    def category_in_use(self, category_id: int) -> bool:
+        return category_id in self.used_category_ids
+
+    def delete_category(self, category: Category) -> None:
+        self.categories.pop(category.id, None)
+
+    def list_subjects(self) -> list[Subject]:
+        return sorted(self.subjects.values(), key=lambda item: item.name.casefold())
+
+    def get_subject(self, subject_id: int) -> Subject | None:
+        return self.subjects.get(subject_id)
+
+    def find_subject_by_name(self, name: str) -> Subject | None:
+        return next(
+            (item for item in self.subjects.values() if item.name.casefold() == name.casefold()),
+            None,
+        )
+
+    def find_subject_by_code(self, code: str) -> Subject | None:
+        return next(
+            (item for item in self.subjects.values() if item.code.casefold() == code.casefold()),
+            None,
+        )
+
+    def create_subject(self, subject: Subject) -> Subject:
+        subject.id = self.next_subject_id
+        subject.created_at = datetime.now(timezone.utc)
+        self.next_subject_id += 1
+        self.subjects[subject.id] = subject
+        return subject
+
+    def save_subject(self, subject: Subject) -> Subject:
+        self.subjects[subject.id] = subject
+        return subject
+
+    def subject_in_use(self, subject_id: int) -> bool:
+        return subject_id in self.used_subject_ids
+
+    def delete_subject(self, subject: Subject) -> None:
+        self.subjects.pop(subject.id, None)
+
+
+class InMemoryResourceRepository:
+    """Resource query test double; production uses PostgreSQL through SQLAlchemy."""
+
+    def __init__(self, users: InMemoryUserRepository, catalog: InMemoryCatalogRepository) -> None:
+        self.users = users
+        self.catalog = catalog
+        self.resources: dict[int, Resource] = {}
+        self.next_id = 1
+
+    def get_by_id(self, resource_id: int) -> Resource | None:
+        resource = self.resources.get(resource_id)
+        return self._hydrate(resource) if resource else None
+
+    def list_resources(
+        self,
+        query: ResourceListQuery,
+        *,
+        public_only: bool = False,
+        uploader_id: int | None = None,
+    ) -> tuple[list[Resource], int]:
+        items = list(self.resources.values())
+        if public_only:
+            items = [item for item in items if item.status == ResourceStatus.APPROVED]
+        elif query.status is not None:
+            items = [item for item in items if item.status == query.status]
+        if uploader_id is not None:
+            items = [item for item in items if item.uploader_id == uploader_id]
+        if query.category_id is not None:
+            items = [item for item in items if item.category_id == query.category_id]
+        if query.subject_id is not None:
+            items = [item for item in items if item.subject_id == query.subject_id]
+        if query.search:
+            search = query.search.casefold()
+            items = [
+                item
+                for item in items
+                if search in item.title.casefold()
+                or search in (item.description or "").casefold()
+            ]
+
+        reverse = query.sort in {ResourceSort.NEWEST, ResourceSort.TITLE_DESC}
+        if query.sort in {ResourceSort.TITLE_ASC, ResourceSort.TITLE_DESC}:
+            items.sort(key=lambda item: (item.title.casefold(), item.id), reverse=reverse)
+        else:
+            items.sort(key=lambda item: (item.created_at, item.id), reverse=reverse)
+        total = len(items)
+        start = (query.page - 1) * query.size
+        return [self._hydrate(item) for item in items[start : start + query.size]], total
+
+    def create(self, resource: Resource) -> Resource:
+        now = datetime.now(timezone.utc)
+        resource.id = self.next_id
+        resource.created_at = now
+        resource.updated_at = now
+        self.next_id += 1
+        return self.save(resource)
+
+    def save(self, resource: Resource) -> Resource:
+        resource.updated_at = datetime.now(timezone.utc)
+        self.resources[resource.id] = resource
+        self.catalog.used_category_ids.add(resource.category_id)
+        self.catalog.used_subject_ids.add(resource.subject_id)
+        return self._hydrate(resource)
+
+    def _hydrate(self, resource: Resource) -> Resource:
+        resource.category = self.catalog.categories[resource.category_id]
+        resource.subject = self.catalog.subjects[resource.subject_id]
+        resource.uploader = self.users.users[resource.uploader_id]
+        return resource

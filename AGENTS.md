@@ -22,6 +22,10 @@ EduVault is a university Digital Learning Resource Management System for student
 - Public registration must always create students; role elevation belongs to authorized backend/admin flows.
 - Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
 - Hash passwords with the shared Argon2 security helper and never expose password hashes or complete tokens.
+- Keep public resource queries approved-only in the backend; never rely on frontend filtering for catalog privacy.
+- Derive resource uploader and review state server-side. Lecturer inputs must never control ownership, approval metadata, or status.
+- Treat API resource deletion as archival. Do not physically delete learning resources or restore archived lecturer content without a documented lifecycle change.
+- Keep Phase 3 metadata independent from `ResourceFile`; do not invent file attributes before the secure file workflow exists.
 - Add dependencies only when they have a clear purpose.
 - Do not silently remove working behavior or overwrite unrelated user changes.
 - Run relevant build, lint, import, migration, and test checks after changes.

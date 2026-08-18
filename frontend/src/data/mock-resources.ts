@@ -1,6 +1,20 @@
-import type { LearningResource } from '@/types/resource'
+type LegacyMockResource = {
+  id: number
+  title: string
+  description: string
+  subject: string
+  subjectCode: string
+  category: string
+  uploader: string
+  uploadedAt: string
+  fileType: 'PDF' | 'DOCX' | 'PPTX' | 'MP4' | 'ZIP'
+  fileSize: string
+  downloads: number
+  featured?: boolean
+}
 
-export const mockResources: LearningResource[] = [
+// Phase 1 design-reference data. Production pages no longer import this module.
+export const mockResources: LegacyMockResource[] = [
   {
     id: 1,
     title: 'ERD and Database Normalization',
@@ -111,4 +125,3 @@ export const mockResources: LearningResource[] = [
 
 export const categories = ['Lecture Notes', 'Slides', 'Assignments', 'References', 'Lab Materials']
 export const subjects = ['Database Systems', 'Software Engineering', 'Web Development', 'Artificial Intelligence', 'Computer Networks']
-

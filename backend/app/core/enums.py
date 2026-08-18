@@ -13,3 +13,9 @@ class ResourceStatus(StrEnum):
     REJECTED = "rejected"
     ARCHIVED = "archived"
 
+
+class ResourceSort(StrEnum):
+    NEWEST = "newest"
+    OLDEST = "oldest"
+    TITLE_ASC = "title_asc"
+    TITLE_DESC = "title_desc"

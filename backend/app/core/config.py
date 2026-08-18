@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
     database_url: str = "postgresql+psycopg://eduvault:eduvault@localhost:5432/eduvault"
+    test_database_url: str | None = None
     secret_key: str = "development-only-change-me"
     access_token_expire_minutes: int = 60
     cors_origins: list[str] = Field(

@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
 import { BrandLogo } from '@/components/brand-logo'
 import { useAuth } from '@/features/auth/auth-context'
+import type { UserRole } from '@/types/auth'
 
 function AuthenticationLoader() {
   return (
@@ -38,3 +39,11 @@ export function GuestRoute() {
   return <Outlet />
 }
 
+export function RoleRoute({ allowedRoles }: { allowedRoles: UserRole[] }) {
+  const { status, user } = useAuth()
+
+  if (status === 'checking') return <AuthenticationLoader />
+  if (status === 'anonymous' || !user) return <Navigate to="/login" replace />
+  if (!allowedRoles.includes(user.role)) return <Navigate to="/dashboard" replace />
+  return <Outlet />
+}

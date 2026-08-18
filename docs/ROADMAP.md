@@ -26,11 +26,12 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 ## Phase 3 — Categories, subjects, and learning-resource CRUD
 
-- [ ] Category and subject administration
-- [ ] Resource metadata create/read/update/delete endpoints
-- [ ] Lecturer ownership rules
-- [ ] Replace relevant library mock data with API responses
-- [ ] Validation, pagination, and error states
+- [x] Category and subject administration
+- [x] Resource metadata create/read/update/archive endpoints
+- [x] Lecturer ownership and administrator management rules
+- [x] API-backed library, detail, lecturer, and catalog-management pages
+- [x] Server-side search, filtering, pagination, sorting, validation, and error states
+- [x] Idempotent catalog seed and optional PostgreSQL integration-test path
 
 ## Phase 4 — File upload and file management
 
@@ -49,8 +50,8 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 ## Phase 6 — Student library and downloads
 
-- [ ] Server-side search, filtering, sorting, and pagination
-- [ ] Resource detail page
+- [x] Server-side search, filtering, sorting, and pagination (delivered in Phase 3)
+- [x] Resource metadata detail page (delivered in Phase 3)
 - [ ] Supported PDF preview
 - [ ] Authorized downloads and history records
 - [ ] Accessible loading, empty, and error states

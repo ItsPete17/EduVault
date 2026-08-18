@@ -1,13 +1,18 @@
 import { Route, Routes } from 'react-router-dom'
 
-import { GuestRoute, ProtectedRoute } from '@/features/auth/auth-route'
+import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-route'
+import { AdminCatalogPage } from '@/pages/AdminCatalogPage'
+import { CreateResourcePage } from '@/pages/CreateResourcePage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { LandingPage } from '@/pages/LandingPage'
 import { LibraryPage } from '@/pages/LibraryPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { EditResourcePage } from '@/pages/EditResourcePage'
+import { MyResourcesPage } from '@/pages/MyResourcesPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { RegisterPage } from '@/pages/RegisterPage'
+import { ResourceDetailPage } from '@/pages/ResourceDetailPage'
 
 export default function App() {
   return (
@@ -19,8 +24,19 @@ export default function App() {
       </Route>
       <Route element={<AppLayout />}>
         <Route path="/library" element={<LibraryPage />} />
+        <Route path="/resources/:resourceId" element={<ResourceDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route element={<RoleRoute allowedRoles={['lecturer']} />}>
+            <Route path="/my-resources" element={<MyResourcesPage />} />
+          </Route>
+          <Route element={<RoleRoute allowedRoles={['lecturer', 'admin']} />}>
+            <Route path="/resources/new" element={<CreateResourcePage />} />
+            <Route path="/resources/:resourceId/edit" element={<EditResourcePage />} />
+          </Route>
+          <Route element={<RoleRoute allowedRoles={['admin']} />}>
+            <Route path="/admin/catalog" element={<AdminCatalogPage />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

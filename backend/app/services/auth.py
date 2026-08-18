@@ -27,6 +27,14 @@ class AuthenticationService:
             role=UserRole.ADMIN,
         )
 
+    def create_lecturer(self, full_name: str, email: str, password: str) -> User:
+        return self._create_user(
+            full_name=full_name.strip(),
+            email=normalize_email(email),
+            password=password,
+            role=UserRole.LECTURER,
+        )
+
     def authenticate(self, email: str, password: str) -> User | None:
         user = self.users.get_by_email(normalize_email(email))
         if user is None:
@@ -50,4 +58,3 @@ class AuthenticationService:
                 is_active=True,
             )
         )
-

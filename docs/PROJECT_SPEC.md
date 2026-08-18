@@ -43,7 +43,7 @@ EduVault will provide a single, searchable, role-aware learning resource library
 - Download history, favorites, activity records, and useful statistics
 - Responsive light, dark, and system themes
 
-Phase 1 uses realistic frontend mock data for design previews. It does not present that data as an API response.
+Phase 1 reference mocks remain isolated for design history. Since Phase 3, the production library, resource details, lecturer workspace, and catalog administration use the versioned API and PostgreSQL records.
 
 ## Resource lifecycle
 
@@ -58,7 +58,7 @@ stateDiagram-v2
     Archived --> [*]
 ```
 
-Only approved, authorized resources are intended to appear in the student library. The full workflow will be implemented after authentication, metadata CRUD, and file storage are complete.
+Only approved resources appear in the public/student library. Phase 3 implements metadata creation, ownership, safe archival, and resubmission transitions; the administrator approval/rejection interface remains reserved for Phase 5.
 
 ## Major entities
 
@@ -83,4 +83,3 @@ PostgreSQL   Private file storage
 ```
 
 The system is a modular monolith, not a microservice system. FastAPI controls file authorization and access. The storage service boundary allows local storage to be replaced later without changing route or business logic.
-

@@ -1,12 +1,10 @@
 import {
   ArrowRight,
   BookCheck,
+  BookOpenText,
   CheckCircle2,
-  FileArchive,
-  FileText,
   FolderKanban,
   GraduationCap,
-  PlaySquare,
   Search,
   ShieldCheck,
   Sparkles,
@@ -20,13 +18,13 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/auth-context'
 
 const previewResources = [
-  { title: 'ERD and Normalization Guide', subject: 'Database Systems', type: 'PDF', size: '4.2 MB', icon: FileText, tone: 'bg-danger-soft text-danger' },
-  { title: 'Requirements Analysis', subject: 'Software Engineering', type: 'PPTX', size: '8.7 MB', icon: PlaySquare, tone: 'bg-warning-soft text-warning' },
-  { title: 'REST API Starter Files', subject: 'Web Development', type: 'ZIP', size: '2.1 MB', icon: FileArchive, tone: 'bg-primary-soft text-primary' },
+  { title: 'ERD and Normalization Guide', subject: 'Database Systems', category: 'Lecture Notes', lecturer: 'Dr. Maya Chen', tone: 'bg-primary-soft text-primary' },
+  { title: 'Requirements Analysis', subject: 'Software Engineering', category: 'Slides', lecturer: 'Prof. Daniel Brooks', tone: 'bg-warning-soft text-warning' },
+  { title: 'REST API Fundamentals', subject: 'Web Development', category: 'References', lecturer: 'Dr. Aisha Rahman', tone: 'bg-success-soft text-success' },
 ]
 
 const benefits = [
-  { icon: Search, title: 'Find materials faster', description: 'Search by subject, category, file type, or lecturer from one organized library.' },
+  { icon: Search, title: 'Find materials faster', description: 'Search approved titles and descriptions, then filter by subject or category.' },
   { icon: BookCheck, title: 'Trusted resources', description: 'A clear review workflow keeps student-facing materials relevant and dependable.' },
   { icon: FolderKanban, title: 'Structured by design', description: 'Subjects, categories, and useful metadata make every resource easy to understand.' },
   { icon: ShieldCheck, title: 'Secure access', description: 'Role-aware foundations prepare the platform for protected uploads and downloads.' },
@@ -86,7 +84,7 @@ export function LandingPage() {
               <div className="absolute -inset-4 -z-10 rounded-[30px] bg-primary/8 blur-xl" aria-hidden="true" />
               <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_28px_70px_rgba(15,23,42,0.14)] dark:shadow-[0_28px_70px_rgba(0,0,0,0.34)]">
                 <div className="flex items-center justify-between border-b border-border px-5 py-4">
-                  <div><p className="text-sm font-semibold text-card-foreground">Resource library</p><p className="mt-0.5 text-xs text-muted-foreground">2,480 approved materials</p></div>
+                  <div><p className="text-sm font-semibold text-card-foreground">Resource library</p><p className="mt-0.5 text-xs text-muted-foreground">Approved metadata from the live catalog</p></div>
                   <div className="flex gap-1.5" aria-hidden="true"><span className="size-2 rounded-full bg-danger/70" /><span className="size-2 rounded-full bg-warning/70" /><span className="size-2 rounded-full bg-success/70" /></div>
                 </div>
                 <div className="grid sm:grid-cols-[150px_1fr]">
@@ -102,10 +100,10 @@ export function LandingPage() {
                       <span className="ml-auto hidden rounded border border-border bg-card px-1.5 py-0.5 text-[10px] sm:inline">⌘ K</span>
                     </div>
                     <div className="space-y-2.5">
-                      {previewResources.map(({ title, subject, type, size, icon: Icon, tone }) => (
+                      {previewResources.map(({ title, subject, category, lecturer, tone }) => (
                         <article key={title} className="flex items-center gap-3 rounded-xl border border-border p-3 transition hover:border-primary/30 hover:bg-muted/40">
-                          <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${tone}`}><Icon className="size-[18px]" aria-hidden="true" /></span>
-                          <div className="min-w-0 flex-1"><h2 className="truncate text-xs font-semibold text-card-foreground sm:text-sm">{title}</h2><p className="mt-1 truncate text-[11px] text-muted-foreground">{subject} · {type} · {size}</p></div>
+                          <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${tone}`}><BookOpenText className="size-[18px]" aria-hidden="true" /></span>
+                          <div className="min-w-0 flex-1"><h2 className="truncate text-xs font-semibold text-card-foreground sm:text-sm">{title}</h2><p className="mt-1 truncate text-[11px] text-muted-foreground">{subject} · {category} · {lecturer}</p></div>
                           <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                         </article>
                       ))}
@@ -140,7 +138,7 @@ export function LandingPage() {
 
         <section className="border-y border-border bg-card">
           <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-5 py-12 sm:flex-row sm:items-center lg:px-8">
-            <div><h2 className="text-2xl font-bold tracking-[-0.03em] text-card-foreground">Start exploring university resources.</h2><p className="mt-2 text-sm text-muted-foreground">Browse an organized preview of the EduVault library.</p></div>
+            <div><h2 className="text-2xl font-bold tracking-[-0.03em] text-card-foreground">Start exploring university resources.</h2><p className="mt-2 text-sm text-muted-foreground">Browse the live PostgreSQL-backed EduVault catalog.</p></div>
             <Button asChild size="lg"><Link to="/library">Explore the library <ArrowRight aria-hidden="true" /></Link></Button>
           </div>
         </section>

@@ -1,14 +1,13 @@
 import {
   Bell,
   Files,
-  History,
   LayoutDashboard,
   LogIn,
   LogOut,
   Menu,
   Search,
   ShieldCheck,
-  UploadCloud,
+  SquarePlus,
   X,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -23,13 +22,13 @@ import { cn } from '@/lib/utils'
 import type { AuthUser, UserRole } from '@/types/auth'
 
 const roleNavigation = {
-  student: [{ label: 'Download History', icon: History }],
+  student: [],
   lecturer: [
-    { label: 'My Resources', icon: Files },
-    { label: 'Upload', icon: UploadCloud },
+    { label: 'My Resources', to: '/my-resources', icon: Files },
+    { label: 'Create Resource', to: '/resources/new', icon: SquarePlus },
   ],
-  admin: [{ label: 'Admin area', icon: ShieldCheck }],
-} satisfies Record<UserRole, { label: string; icon: typeof History }[]>
+  admin: [{ label: 'Catalog Management', to: '/admin/catalog', icon: ShieldCheck }],
+} satisfies Record<UserRole, { label: string; to: string; icon: typeof Files }[]>
 
 const roleLabels: Record<UserRole, string> = {
   student: 'Student',
@@ -105,20 +104,21 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
           </NavLink>
         ))}
 
-        {user && (
+        {user && roleNavigation[user.role].length > 0 && (
           <>
             <p className="mb-2 mt-7 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-muted">{roleLabels[user.role]} tools</p>
-            {roleNavigation[user.role].map(({ label, icon: Icon }) => (
-              <button
-                key={label}
-                type="button"
-                disabled
-                title={`${label} will be available in a later phase`}
-                className="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-sidebar-muted"
+            {roleNavigation[user.role].map(({ label, to, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={onNavigate}
+                className={({ isActive }) => cn(
+                  'flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+                  isActive ? 'bg-white/10 text-sidebar-active shadow-sm' : 'text-sidebar-foreground hover:bg-white/[0.06] hover:text-white',
+                )}
               >
                 <Icon className="size-[18px]" aria-hidden="true" /> {label}
-                <span className="ml-auto text-[9px] font-bold uppercase tracking-wider">Soon</span>
-              </button>
+              </NavLink>
             ))}
           </>
         )}
@@ -147,8 +147,18 @@ export function AppLayout() {
   const { user, logout } = useAuth()
   const firstName = user?.fullName.split(' ')[0]
   const pageCopy = location.pathname === '/library'
-    ? { title: 'Resource Library', description: 'Discover trusted learning materials.' }
-    : { title: 'Overview', description: firstName ? `Welcome back, ${firstName}.` : 'Your learning workspace.' }
+    ? { title: 'Resource Library', description: 'Discover approved learning materials.' }
+    : location.pathname === '/my-resources'
+      ? { title: 'My Resources', description: 'Manage your learning-resource metadata.' }
+      : location.pathname === '/resources/new'
+        ? { title: 'Create Resource', description: 'Submit a metadata record for review.' }
+        : location.pathname.endsWith('/edit')
+          ? { title: 'Edit Resource', description: 'Update authorized resource metadata.' }
+          : location.pathname === '/admin/catalog'
+            ? { title: 'Catalog Management', description: 'Manage categories and subjects.' }
+            : location.pathname.startsWith('/resources/')
+              ? { title: 'Resource Details', description: 'Review learning-resource metadata.' }
+              : { title: 'Overview', description: firstName ? `Welcome back, ${firstName}.` : 'Your learning workspace.' }
 
   const handleLogout = () => {
     logout()

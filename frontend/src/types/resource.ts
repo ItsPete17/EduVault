@@ -1,17 +1,62 @@
-export type ResourceFileType = 'PDF' | 'DOCX' | 'PPTX' | 'MP4' | 'ZIP'
+export type ResourceStatus = 'pending' | 'approved' | 'rejected' | 'archived'
+export type ResourceSort = 'newest' | 'oldest' | 'title_asc' | 'title_desc'
+
+export type Category = {
+  id: number
+  name: string
+  slug: string
+  description: string | null
+  createdAt: string
+}
+
+export type Subject = {
+  id: number
+  name: string
+  code: string
+  description: string | null
+  createdAt: string
+}
+
+export type CatalogSummary = Pick<Category, 'id' | 'name' | 'slug'>
+export type SubjectSummary = Pick<Subject, 'id' | 'name' | 'code'>
 
 export type LearningResource = {
   id: number
   title: string
-  description: string
-  subject: string
-  subjectCode: string
-  category: string
-  uploader: string
-  uploadedAt: string
-  fileType: ResourceFileType
-  fileSize: string
-  downloads: number
-  featured?: boolean
+  description: string | null
+  status: ResourceStatus
+  rejectionReason: string | null
+  category: CatalogSummary
+  subject: SubjectSummary
+  uploader: {
+    id: number
+    fullName: string
+  }
+  createdAt: string
+  updatedAt: string
 }
 
+export type ResourcePage = {
+  items: LearningResource[]
+  page: number
+  size: number
+  total: number
+  pages: number
+}
+
+export type ResourceQuery = {
+  search?: string
+  categoryId?: number
+  subjectId?: number
+  status?: ResourceStatus
+  page?: number
+  size?: number
+  sort?: ResourceSort
+}
+
+export type ResourceInput = {
+  title: string
+  description: string | null
+  categoryId: number
+  subjectId: number
+}

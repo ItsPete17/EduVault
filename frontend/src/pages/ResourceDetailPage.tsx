@@ -1,0 +1,157 @@
+import {
+  AlertCircle,
+  ArrowLeft,
+  BookOpenText,
+  CalendarDays,
+  Edit3,
+  FileClock,
+  FolderOpen,
+  GraduationCap,
+  UserRound,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useAuth } from '@/features/auth/auth-context'
+import { getResource } from '@/services/resources'
+import type { LearningResource, ResourceStatus } from '@/types/resource'
+
+const statusTone: Record<ResourceStatus, 'neutral' | 'success' | 'warning' | 'danger'> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  archived: 'neutral',
+}
+
+const formatDate = (value: string) => new Intl.DateTimeFormat('en-US', {
+  month: 'long', day: 'numeric', year: 'numeric',
+}).format(new Date(value))
+
+export function ResourceDetailPage() {
+  const { resourceId } = useParams()
+  const location = useLocation()
+  const { user } = useAuth()
+  const id = Number(resourceId)
+  const [resource, setResource] = useState<LearningResource | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState((location.state as { message?: string } | null)?.message ?? null)
+
+  useEffect(() => {
+    if (!Number.isInteger(id) || id <= 0) {
+      setError('Resource not found.')
+      setLoading(false)
+      return
+    }
+    let active = true
+    setLoading(true)
+    getResource(id)
+      .then((item) => {
+        if (active) setResource(item)
+      })
+      .catch((requestError: Error) => {
+        if (active) setError(requestError.message)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [id])
+
+  if (loading) {
+    return <div className="grid gap-6 lg:grid-cols-[1fr_320px]"><Skeleton className="h-[520px] rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div>
+  }
+
+  if (!resource) {
+    return (
+      <div className="flex min-h-96 flex-col items-center justify-center rounded-2xl border border-border bg-card p-8 text-center shadow-soft">
+        <span className="grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground"><AlertCircle className="size-5" aria-hidden="true" /></span>
+        <h2 className="mt-4 text-lg font-semibold text-card-foreground">Resource not available</h2>
+        <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">{error || 'This record does not exist or is not visible to your account.'}</p>
+        <Button asChild variant="secondary" className="mt-5"><Link to="/library">Return to library</Link></Button>
+      </div>
+    )
+  }
+
+  const isOwner = user?.id === resource.uploader.id
+  const canManage = user?.role === 'admin' || (user?.role === 'lecturer' && isOwner)
+  const canSeeStatus = Boolean(canManage)
+  const backPath = user?.role === 'lecturer' && isOwner ? '/my-resources' : '/library'
+
+  return (
+    <div className="space-y-6">
+      <Button asChild variant="ghost" size="sm" className="-ml-2"><Link to={backPath}><ArrowLeft aria-hidden="true" /> {backPath === '/library' ? 'Back to library' : 'Back to my resources'}</Link></Button>
+
+      {notice && (
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm text-success" role="status">
+          <p>{notice}</p>
+          <button type="button" onClick={() => setNotice(null)} className="font-semibold">Dismiss</button>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <article className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><BookOpenText className="size-6" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="primary">{resource.subject.code}</Badge>
+                <Badge>{resource.category.name}</Badge>
+                {canSeeStatus && <Badge tone={statusTone[resource.status]} className="capitalize">{resource.status}</Badge>}
+              </div>
+              <h2 className="mt-4 text-2xl font-bold leading-tight tracking-[-0.035em] text-card-foreground sm:text-3xl">{resource.title}</h2>
+              <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{resource.description || 'No description has been provided for this resource.'}</p>
+            </div>
+          </div>
+
+          {resource.status === 'rejected' && canSeeStatus && resource.rejectionReason && (
+            <div className="mt-7 rounded-xl border border-danger/20 bg-danger-soft p-4 text-sm leading-6 text-danger">
+              <strong>Review feedback:</strong> {resource.rejectionReason}
+            </div>
+          )}
+
+          <div className="mt-8 grid gap-3 border-t border-border pt-6 sm:grid-cols-2">
+            <div className="flex items-start gap-3 rounded-xl bg-muted/55 p-4">
+              <GraduationCap className="mt-0.5 size-4 text-primary" aria-hidden="true" />
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Subject</p><p className="mt-1 text-sm font-semibold text-card-foreground">{resource.subject.name}</p></div>
+            </div>
+            <div className="flex items-start gap-3 rounded-xl bg-muted/55 p-4">
+              <FolderOpen className="mt-0.5 size-4 text-primary" aria-hidden="true" />
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Category</p><p className="mt-1 text-sm font-semibold text-card-foreground">{resource.category.name}</p></div>
+            </div>
+            <div className="flex items-start gap-3 rounded-xl bg-muted/55 p-4">
+              <UserRound className="mt-0.5 size-4 text-primary" aria-hidden="true" />
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Uploader</p><p className="mt-1 text-sm font-semibold text-card-foreground">{resource.uploader.fullName}</p></div>
+            </div>
+            <div className="flex items-start gap-3 rounded-xl bg-muted/55 p-4">
+              <CalendarDays className="mt-0.5 size-4 text-primary" aria-hidden="true" />
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Created</p><p className="mt-1 text-sm font-semibold text-card-foreground">{formatDate(resource.createdAt)}</p></div>
+            </div>
+          </div>
+        </article>
+
+        <aside className="space-y-4">
+          {canManage && resource.status !== 'archived' && (
+            <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <h3 className="text-sm font-semibold text-card-foreground">Manage metadata</h3>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">Changes are authorization-checked by the backend.</p>
+              <Button asChild className="mt-4 w-full"><Link to={`/resources/${resource.id}/edit`}><Edit3 aria-hidden="true" /> Edit resource</Link></Button>
+            </section>
+          )}
+          <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+            <span className="grid size-10 place-items-center rounded-lg bg-primary-soft text-primary"><FileClock className="size-5" aria-hidden="true" /></span>
+            <h3 className="mt-4 text-sm font-semibold text-card-foreground">File attachment coming in Phase 4</h3>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">This page currently represents verified resource metadata only. No file or download is being simulated.</p>
+          </section>
+          <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Last updated</p>
+            <p className="mt-2 text-sm font-semibold text-card-foreground">{formatDate(resource.updatedAt)}</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  )
+}
