@@ -28,3 +28,11 @@ class StorageOperationError(Exception):
 
 class ResourceFilePersistenceError(Exception):
     """Raised when attachment metadata cannot be committed atomically."""
+
+
+class ReviewValidationError(Exception):
+    """Raised when an allowlisted review request lacks required decision data."""
+
+
+class ReviewPersistenceError(Exception):
+    """Raised when a decision and its immutable audit row cannot commit together."""

@@ -13,6 +13,8 @@ erDiagram
     CATEGORY ||--o{ RESOURCE : classifies
     SUBJECT ||--o{ RESOURCE : belongs_to
     RESOURCE ||--o{ RESOURCE_FILE : contains
+    USER ||--o{ RESOURCE_REVIEW : records
+    RESOURCE ||--o{ RESOURCE_REVIEW : audited_by
     USER ||--o{ DOWNLOAD_HISTORY : creates
     RESOURCE ||--o{ DOWNLOAD_HISTORY : records
 
@@ -70,6 +72,15 @@ erDiagram
         datetime created_at
     }
 
+    RESOURCE_REVIEW {
+        int id PK
+        int resource_id FK
+        int reviewer_id FK
+        enum decision
+        text reason
+        datetime created_at
+    }
+
     DOWNLOAD_HISTORY {
         int id PK
         int user_id FK
@@ -117,6 +128,12 @@ Stores one attachment's metadata separately from the learning resource, allowing
 
 Phase 4 never returns `stored_filename` or `storage_path` in API schemas. Uploads are staged and validated before their record is committed; a failed commit removes the newly stored object. Deletion first moves the physical file into private quarantine, commits removal of the row and resource lifecycle update, restores the file if that commit fails, and removes the quarantined copy after success. A missing object produces a controlled API error rather than leaking filesystem details.
 
+### ResourceReview
+
+Stores one permanent administrator decision for a resource. `decision` uses the PostgreSQL `review_decision` enum (`approved`, `rejected`); a rejection stores its normalized reason, while an approval stores no reason. The reviewer and creation time are assigned by the backend.
+
+The table is append-only in the application: there are no update or delete repository operations. A decision insert and the related `Resource` status/approval-field update share one transaction. Review history is indexed by resource and creation time and remains intact when a reviewed resource is edited, resubmitted, or has its attachments changed.
+
 ### DownloadHistory
 
 Records which user downloaded which resource and when. It supports a student's history and later activity/statistics features. Deleting the related user or resource removes dependent history records.
@@ -128,12 +145,14 @@ Records which user downloaded which resource and when. It supports a student's h
 - Phase 3 never physically deletes a resource. The model's physical cascade behavior remains available only for future controlled maintenance because API deletion is safe archival.
 - Phase 4 attachment deletion physically removes the `ResourceFile` row and its private object; it never physically deletes the parent `Resource`.
 - Adding or deleting an attachment resets approved/rejected resources to `pending` and clears `approved_by`, `approved_at`, and `rejection_reason`.
+- Metadata and attachment resets clear only the resource's current review summary; they never rewrite or remove `ResourceReview` audit rows.
+- A row-level lock on the pending resource serializes decisions so a concurrent stale reviewer cannot create a second decision for the same submission state.
 - Deleting an approving administrator keeps the resource and sets `approved_by` to null.
 - Resource status and role values are PostgreSQL enums for a small, stable domain vocabulary.
 
 ## Migration workflow
 
-The current schema revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. The initial schema already contained the Phase 4 `ResourceFile` fields, so Phases 3 and 4 require no schema changes and intentionally add no migration. From `backend`:
+The current schema head is `20260818_0002`, added by `backend/migrations/versions/20260818_0002_resource_review_history.py`. It follows the untouched initial revision and creates the `review_decision` enum, `resource_reviews` table, foreign keys, and review-history indexes. From `backend`:
 
 ```powershell
 python -m alembic upgrade head

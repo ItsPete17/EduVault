@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Protocol
 
 from sqlalchemy import func, or_, select
@@ -7,7 +8,15 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.enums import ResourceSort, ResourceStatus
 from app.core.exceptions import ConflictError
 from app.models.resource import Resource
+from app.models.resource_file import ResourceFile
 from app.schemas.resource import ResourceListQuery
+from app.schemas.review import ReviewQueueQuery
+
+
+@dataclass(frozen=True)
+class ResourceQueueEntry:
+    resource: Resource
+    attachment_count: int
 
 
 class ResourceRepository(Protocol):
@@ -21,6 +30,10 @@ class ResourceRepository(Protocol):
     ) -> tuple[list[Resource], int]: ...
     def create(self, resource: Resource) -> Resource: ...
     def save(self, resource: Resource) -> Resource: ...
+    def list_review_queue(
+        self, query: ReviewQueueQuery
+    ) -> tuple[list[ResourceQueueEntry], int]: ...
+    def status_counts(self, *, uploader_id: int | None = None) -> dict[ResourceStatus, int]: ...
 
 
 class SQLAlchemyResourceRepository:
@@ -42,6 +55,27 @@ class SQLAlchemyResourceRepository:
             .where(Resource.id == resource_id)
         )
 
+    @staticmethod
+    def _search_condition(search: str | None) -> object | None:
+        if not search:
+            return None
+        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        return or_(
+            Resource.title.ilike(pattern, escape="\\"),
+            Resource.description.ilike(pattern, escape="\\"),
+        )
+
+    @staticmethod
+    def _order_by(sort: ResourceSort, *, use_updated_at: bool = False) -> tuple[object, ...]:
+        recency = Resource.updated_at if use_updated_at else Resource.created_at
+        return {
+            ResourceSort.NEWEST: (recency.desc(), Resource.id.desc()),
+            ResourceSort.OLDEST: (recency.asc(), Resource.id.asc()),
+            ResourceSort.TITLE_ASC: (func.lower(Resource.title).asc(), Resource.id.asc()),
+            ResourceSort.TITLE_DESC: (func.lower(Resource.title).desc(), Resource.id.desc()),
+        }[sort]
+
     def list_resources(
         self,
         query: ResourceListQuery,
@@ -60,25 +94,12 @@ class SQLAlchemyResourceRepository:
             conditions.append(Resource.category_id == query.category_id)
         if query.subject_id is not None:
             conditions.append(Resource.subject_id == query.subject_id)
-        if query.search:
-            escaped = (
-                query.search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            )
-            pattern = f"%{escaped}%"
-            conditions.append(
-                or_(
-                    Resource.title.ilike(pattern, escape="\\"),
-                    Resource.description.ilike(pattern, escape="\\"),
-                )
-            )
+        search_condition = self._search_condition(query.search)
+        if search_condition is not None:
+            conditions.append(search_condition)
 
         total = self.db.scalar(select(func.count(Resource.id)).where(*conditions)) or 0
-        order_by = {
-            ResourceSort.NEWEST: (Resource.created_at.desc(), Resource.id.desc()),
-            ResourceSort.OLDEST: (Resource.created_at.asc(), Resource.id.asc()),
-            ResourceSort.TITLE_ASC: (func.lower(Resource.title).asc(), Resource.id.asc()),
-            ResourceSort.TITLE_DESC: (func.lower(Resource.title).desc(), Resource.id.desc()),
-        }[query.sort]
+        order_by = self._order_by(query.sort)
         statement = (
             select(Resource)
             .options(*self._loading_options())
@@ -88,6 +109,63 @@ class SQLAlchemyResourceRepository:
             .limit(query.size)
         )
         return list(self.db.scalars(statement)), total
+
+    def list_review_queue(
+        self, query: ReviewQueueQuery
+    ) -> tuple[list[ResourceQueueEntry], int]:
+        conditions = [Resource.status == ResourceStatus.PENDING]
+        if query.category_id is not None:
+            conditions.append(Resource.category_id == query.category_id)
+        if query.subject_id is not None:
+            conditions.append(Resource.subject_id == query.subject_id)
+        if query.uploader_id is not None:
+            conditions.append(Resource.uploader_id == query.uploader_id)
+        search_condition = self._search_condition(query.search)
+        if search_condition is not None:
+            conditions.append(search_condition)
+
+        total = self.db.scalar(select(func.count(Resource.id)).where(*conditions)) or 0
+        file_counts = (
+            select(
+                ResourceFile.resource_id.label("resource_id"),
+                func.count(ResourceFile.id).label("attachment_count"),
+            )
+            .group_by(ResourceFile.resource_id)
+            .subquery()
+        )
+        statement = (
+            select(
+                Resource,
+                func.coalesce(file_counts.c.attachment_count, 0),
+            )
+            .options(*self._loading_options())
+            .outerjoin(file_counts, file_counts.c.resource_id == Resource.id)
+            .where(*conditions)
+            .order_by(*self._order_by(query.sort, use_updated_at=True))
+            .offset((query.page - 1) * query.size)
+            .limit(query.size)
+        )
+        return (
+            [
+                ResourceQueueEntry(resource=row[0], attachment_count=int(row[1]))
+                for row in self.db.execute(statement).all()
+            ],
+            total,
+        )
+
+    def status_counts(self, *, uploader_id: int | None = None) -> dict[ResourceStatus, int]:
+        conditions = []
+        if uploader_id is not None:
+            conditions.append(Resource.uploader_id == uploader_id)
+        rows = self.db.execute(
+            select(Resource.status, func.count(Resource.id))
+            .where(*conditions)
+            .group_by(Resource.status)
+        ).all()
+        counts = {resource_status: 0 for resource_status in ResourceStatus}
+        for resource_status, count in rows:
+            counts[resource_status] = int(count)
+        return counts
 
     def create(self, resource: Resource) -> Resource:
         return self._save(resource)

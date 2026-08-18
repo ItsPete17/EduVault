@@ -26,7 +26,7 @@ Expected failures use a short `{"detail": "..."}` response. Typical codes are:
 - `409 Conflict` — duplicate catalog data, referenced catalog deletion, or invalid lifecycle action
 - `413 Content Too Large` — streamed attachment exceeds `MAX_UPLOAD_SIZE_MB`
 - `422 Unprocessable Entity` — request/body/query validation failed
-- `500 Internal Server Error` — a storage or attachment-metadata operation could not complete safely
+- `500 Internal Server Error` — a storage, attachment-metadata, or atomic review operation could not complete safely
 
 SQLAlchemy exceptions, password hashes, tokens, and internal object graphs are never returned.
 
@@ -159,7 +159,7 @@ It supports the public query parameters plus `status=pending|approved|rejected|a
 
 ### `GET /api/v1/resources/manage`
 
-Admin only. Returns all resource metadata and supports the same filters, status, pagination, and sorting. This provides Phase 3 management access without adding the Phase 5 review dashboard or approval endpoints.
+Admin only. Returns all resource metadata and supports the same filters, status, pagination, and sorting. Moderation work should use the dedicated pending queue below.
 
 ### `POST /api/v1/resources`
 
@@ -199,6 +199,54 @@ Lifecycle behavior:
 ### `DELETE /api/v1/resources/{id}`
 
 Lecturer owner or admin. Returns `204` and sets `status=archived`; it does not physically delete the row. Archived resources never appear in the public list.
+
+## Review and approval workflow
+
+Review endpoints are backend-authorized. The frontend route guards and hidden actions are convenience only. An administrator decision updates the current `Resource` moderation fields and inserts a new immutable `ResourceReview` row in one database transaction.
+
+### `GET /api/v1/resources/review-queue`
+
+Administrator only. Returns pending resources exclusively. Supported query parameters are `search`, `category_id`, `subject_id`, optional `uploader_id`, `page`, `size`, and allowlisted `sort=newest|oldest|title_asc|title_desc`. Newest/oldest use `updated_at`, which represents the latest submission or material-change time.
+
+Each queue item includes category, subject, uploader, submission timestamps, and `attachment_count`. Attachment counts are produced by one grouped SQL query rather than one query per resource.
+
+### `POST /api/v1/resources/{resource_id}/review`
+
+Administrator only. Request bodies accept only a decision and optional reason:
+
+```json
+{ "decision": "approved" }
+```
+
+```json
+{
+  "decision": "rejected",
+  "reason": "Please include the worked examples referenced in section three."
+}
+```
+
+Rules:
+
+- only a currently `pending` resource can be reviewed;
+- approval requires at least one `ResourceFile` row;
+- rejection requires a whitespace-normalized reason of 10–1000 characters;
+- reviewer identity, decision time, ownership, status, and approval metadata are derived server-side;
+- approval clears current rejection feedback; rejection clears current approval metadata;
+- archived resources cannot be reviewed;
+- a PostgreSQL row lock serializes competing decisions, and the stale request receives `409` with `This resource has already been reviewed.`;
+- the status update and audit insert commit together or roll back together.
+
+The response is the new audit entry with `id`, `decision`, `reason`, reviewer summary, and `created_at`.
+
+### `GET /api/v1/resources/{resource_id}/reviews`
+
+Administrators may read history for any resource. A lecturer may read history only for a resource they own. Students receive `403`; attempts to view another lecturer's private history return `404`.
+
+Entries are newest first. They are not changed or deleted when metadata or attachment mutations reset approved/rejected content to pending.
+
+### `GET /api/v1/resources/stats`
+
+Returns counts for `pending`, `approved`, `rejected`, `archived`, and `total`. Administrators receive global counts; lecturers receive counts scoped to their own uploads. Students cannot access the endpoint.
 
 ## Resource attachments
 
@@ -293,10 +341,9 @@ python -m app.scripts.create_admin --full-name "EduVault Administrator" --email 
 python -m app.scripts.create_lecturer --full-name "Taylor Lecturer" --email "lecturer@university.edu"
 ```
 
-Before Phase 5, a local demo can mark one resource approved through the development-only CLI described in the README. It is environment-guarded and intentionally not exposed through HTTP.
+The development-only approval helper described in the README is environment-guarded, requires an administrator, and delegates to the same atomic review service. The UI and HTTP review route are the standard workflow.
 
 ## Planned endpoint groups — not implemented
 
-- `/reviews` — Phase 5 approval, rejection, and review queue
 - `/downloads` — later download-history queries and records
 - `/users` — later authorized user/role administration

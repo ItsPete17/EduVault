@@ -1,5 +1,6 @@
 import {
   Bell,
+  ClipboardCheck,
   Files,
   LayoutDashboard,
   LogIn,
@@ -27,7 +28,10 @@ const roleNavigation = {
     { label: 'My Resources', to: '/my-resources', icon: Files },
     { label: 'Create Resource', to: '/resources/new', icon: SquarePlus },
   ],
-  admin: [{ label: 'Catalog Management', to: '/admin/catalog', icon: ShieldCheck }],
+  admin: [
+    { label: 'Review Queue', to: '/admin/reviews', icon: ClipboardCheck },
+    { label: 'Catalog Management', to: '/admin/catalog', icon: ShieldCheck },
+  ],
 } satisfies Record<UserRole, { label: string; to: string; icon: typeof Files }[]>
 
 const roleLabels: Record<UserRole, string> = {
@@ -156,6 +160,10 @@ export function AppLayout() {
           ? { title: 'Edit Resource', description: 'Update authorized resource metadata.' }
           : location.pathname === '/admin/catalog'
             ? { title: 'Catalog Management', description: 'Manage categories and subjects.' }
+            : location.pathname === '/admin/reviews'
+              ? { title: 'Review Queue', description: 'Evaluate pending learning resources.' }
+              : location.pathname.startsWith('/admin/reviews/')
+                ? { title: 'Resource Review', description: 'Inspect materials and record a decision.' }
             : location.pathname.startsWith('/resources/')
               ? { title: 'Resource Details', description: 'Review learning-resource metadata.' }
               : { title: 'Overview', description: firstName ? `Welcome back, ${firstName}.` : 'Your learning workspace.' }

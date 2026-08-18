@@ -1,13 +1,22 @@
+from __future__ import annotations
+
 from datetime import datetime, timezone
 
 from app.core.enums import ResourceSort, ResourceStatus
-from app.core.exceptions import DuplicateEmailError, ResourceFilePersistenceError
+from app.core.exceptions import (
+    DuplicateEmailError,
+    ResourceFilePersistenceError,
+    ReviewPersistenceError,
+)
 from app.models.category import Category
 from app.models.resource import Resource
 from app.models.resource_file import ResourceFile
+from app.models.resource_review import ResourceReview
 from app.models.subject import Subject
 from app.models.user import User
 from app.schemas.resource import ResourceListQuery
+from app.schemas.review import ReviewQueueQuery
+from app.repositories.resource import ResourceQueueEntry
 
 
 class InMemoryUserRepository:
@@ -122,6 +131,7 @@ class InMemoryResourceRepository:
         self.catalog = catalog
         self.resources: dict[int, Resource] = {}
         self.next_id = 1
+        self.file_repository: InMemoryResourceFileRepository | None = None
 
     def get_by_id(self, resource_id: int) -> Resource | None:
         resource = self.resources.get(resource_id)
@@ -178,6 +188,54 @@ class InMemoryResourceRepository:
         self.catalog.used_subject_ids.add(resource.subject_id)
         return self._hydrate(resource)
 
+    def list_review_queue(
+        self, query: ReviewQueueQuery
+    ) -> tuple[list[ResourceQueueEntry], int]:
+        items = [
+            resource
+            for resource in self.resources.values()
+            if resource.status == ResourceStatus.PENDING
+        ]
+        if query.category_id is not None:
+            items = [item for item in items if item.category_id == query.category_id]
+        if query.subject_id is not None:
+            items = [item for item in items if item.subject_id == query.subject_id]
+        if query.uploader_id is not None:
+            items = [item for item in items if item.uploader_id == query.uploader_id]
+        if query.search:
+            search = query.search.casefold()
+            items = [
+                item
+                for item in items
+                if search in item.title.casefold()
+                or search in (item.description or "").casefold()
+            ]
+
+        reverse = query.sort in {ResourceSort.NEWEST, ResourceSort.TITLE_DESC}
+        if query.sort in {ResourceSort.TITLE_ASC, ResourceSort.TITLE_DESC}:
+            items.sort(key=lambda item: (item.title.casefold(), item.id), reverse=reverse)
+        else:
+            items.sort(key=lambda item: (item.updated_at, item.id), reverse=reverse)
+        total = len(items)
+        start = (query.page - 1) * query.size
+        page = items[start : start + query.size]
+        return [
+            ResourceQueueEntry(
+                resource=self._hydrate(item),
+                attachment_count=self.file_repository.count_for_resource(item.id)
+                if self.file_repository
+                else 0,
+            )
+            for item in page
+        ], total
+
+    def status_counts(self, *, uploader_id: int | None = None) -> dict[ResourceStatus, int]:
+        counts = {resource_status: 0 for resource_status in ResourceStatus}
+        for resource in self.resources.values():
+            if uploader_id is None or resource.uploader_id == uploader_id:
+                counts[resource.status] += 1
+        return counts
+
     def _hydrate(self, resource: Resource) -> Resource:
         resource.category = self.catalog.categories[resource.category_id]
         resource.subject = self.catalog.subjects[resource.subject_id]
@@ -194,6 +252,7 @@ class InMemoryResourceFileRepository:
         self.next_id = 1
         self.fail_create = False
         self.fail_delete = False
+        resources.file_repository = self
 
     def list_for_resource(self, resource_id: int) -> list[ResourceFile]:
         return sorted(
@@ -206,6 +265,9 @@ class InMemoryResourceFileRepository:
         if attachment is None or attachment.resource_id != resource_id:
             return None
         return attachment
+
+    def count_for_resource(self, resource_id: int) -> int:
+        return sum(item.resource_id == resource_id for item in self.files.values())
 
     def create(self, attachment: ResourceFile, resource: Resource) -> ResourceFile:
         if self.fail_create:
@@ -222,3 +284,36 @@ class InMemoryResourceFileRepository:
             raise ResourceFilePersistenceError("Simulated delete failure")
         self.files.pop(attachment.id, None)
         self.resources.save(resource)
+
+
+class InMemoryReviewRepository:
+    """Immutable review-history test double with failure simulation."""
+
+    def __init__(self, resources: InMemoryResourceRepository) -> None:
+        self.resources = resources
+        self.reviews: dict[int, ResourceReview] = {}
+        self.next_id = 1
+        self.fail_save = False
+
+    def get_resource_for_update(self, resource_id: int) -> Resource | None:
+        return self.resources.get_by_id(resource_id)
+
+    def list_for_resource(self, resource_id: int) -> list[ResourceReview]:
+        return sorted(
+            (item for item in self.reviews.values() if item.resource_id == resource_id),
+            key=lambda item: (item.created_at, item.id),
+            reverse=True,
+        )
+
+    def save_decision(
+        self, resource: Resource, review: ResourceReview
+    ) -> ResourceReview:
+        if self.fail_save:
+            raise ReviewPersistenceError("Simulated audit persistence failure")
+        review.id = self.next_id
+        review.created_at = datetime.now(timezone.utc)
+        review.reviewer = self.resources.users.users[review.reviewer_id]
+        self.next_id += 1
+        self.reviews[review.id] = review
+        self.resources.save(resource)
+        return review

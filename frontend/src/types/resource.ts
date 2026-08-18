@@ -1,5 +1,6 @@
 export type ResourceStatus = 'pending' | 'approved' | 'rejected' | 'archived'
 export type ResourceSort = 'newest' | 'oldest' | 'title_asc' | 'title_desc'
+export type ReviewDecision = 'approved' | 'rejected'
 
 export type Category = {
   id: number
@@ -74,4 +75,39 @@ export type ResourceFilePolicy = {
   allowedExtensions: string[]
   maxUploadSizeBytes: number
   maxUploadSizeMb: number
+}
+
+export type ResourceReview = {
+  id: number
+  decision: ReviewDecision
+  reason: string | null
+  reviewer: {
+    id: number
+    fullName: string
+  }
+  createdAt: string
+}
+
+export type ReviewQueueItem = LearningResource & {
+  attachmentCount: number
+}
+
+export type ReviewQueuePage = {
+  items: ReviewQueueItem[]
+  page: number
+  size: number
+  total: number
+  pages: number
+}
+
+export type ReviewQueueQuery = Omit<ResourceQuery, 'status'> & {
+  uploaderId?: number
+}
+
+export type ResourceStats = {
+  pending: number
+  approved: number
+  rejected: number
+  archived: number
+  total: number
 }

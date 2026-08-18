@@ -26,6 +26,7 @@ EduVault is a university Digital Learning Resource Management System for student
 - Keep public resource queries approved-only in the backend; never rely on frontend filtering for catalog privacy.
 - Derive resource uploader and review state server-side. Lecturer inputs must never control ownership, approval metadata, or status.
 - Treat attachment additions and deletions as material changes that return approved/rejected resources to pending and clear prior review metadata.
+- Treat `ResourceReview` rows as immutable audit records. Metadata and attachment resubmission may clear current `Resource` review fields, but must never rewrite or delete decision history.
 - Treat API resource deletion as archival. Do not physically delete learning resources or restore archived lecturer content without a documented lifecycle change.
 - Keep Phase 3 metadata independent from `ResourceFile`; do not invent file attributes before the secure file workflow exists.
 - Add dependencies only when they have a clear purpose.

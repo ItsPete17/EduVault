@@ -14,6 +14,8 @@ from app.core.exceptions import (
     ForbiddenError,
     NotFoundError,
     ResourceFilePersistenceError,
+    ReviewPersistenceError,
+    ReviewValidationError,
     StorageOperationError,
 )
 from app.services.storage import LocalStorageService
@@ -29,7 +31,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title=settings.app_name,
     description="REST API for the EduVault learning resource platform.",
-    version="0.4.0",
+    version="0.5.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
@@ -92,6 +94,22 @@ def handle_resource_file_persistence_error(
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "The attachment metadata operation could not complete safely."},
+    )
+
+
+@app.exception_handler(ReviewValidationError)
+def handle_review_validation(_: Request, exc: ReviewValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": str(exc)},
+    )
+
+
+@app.exception_handler(ReviewPersistenceError)
+def handle_review_persistence(_: Request, __: ReviewPersistenceError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "The review decision could not be saved safely."},
     )
 
 

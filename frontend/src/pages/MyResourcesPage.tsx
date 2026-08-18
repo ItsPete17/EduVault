@@ -25,6 +25,13 @@ const statusTone: Record<ResourceStatus, 'neutral' | 'success' | 'warning' | 'da
   archived: 'neutral',
 }
 
+const statusLabel: Record<ResourceStatus, string> = {
+  pending: 'Pending review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  archived: 'Archived',
+}
+
 const statusOptions: Array<{ label: string; value: ResourceStatus | 'all' }> = [
   { label: 'All', value: 'all' },
   { label: 'Pending', value: 'pending' },
@@ -152,7 +159,7 @@ export function MyResourcesPage() {
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><BookOpenText className="size-5" aria-hidden="true" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone={statusTone[resource.status]} className="capitalize">{resource.status}</Badge>
+                    <Badge tone={statusTone[resource.status]}>{statusLabel[resource.status]}</Badge>
                     <span className="text-[11px] font-semibold text-muted-foreground">{resource.subject.code} · {resource.category.name}</span>
                   </div>
                   <Link to={`/resources/${resource.id}`} className="mt-2 block truncate text-[15px] font-semibold text-card-foreground hover:text-primary">{resource.title}</Link>
@@ -163,7 +170,7 @@ export function MyResourcesPage() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2 lg:justify-end">
-                  {resource.status !== 'archived' && <Button asChild variant="secondary" size="sm"><Link to={`/resources/${resource.id}/edit`}><Edit3 aria-hidden="true" /> Edit</Link></Button>}
+                  {resource.status !== 'archived' && <Button asChild variant="secondary" size="sm"><Link to={`/resources/${resource.id}/edit`}><Edit3 aria-hidden="true" /> {resource.status === 'rejected' ? 'Edit and resubmit' : 'Edit'}</Link></Button>}
                   {resource.status !== 'archived' && confirmId !== resource.id && (
                     <Button variant="ghost" size="sm" onClick={() => setConfirmId(resource.id)}><Archive aria-hidden="true" /> Archive</Button>
                   )}

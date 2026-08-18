@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { AttachmentManager } from '@/components/attachment-manager'
+import { ReviewHistory } from '@/components/review-history'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -141,13 +142,14 @@ export function ResourceDetailPage() {
               getResource(id).then(setResource).catch((requestError: Error) => setError(requestError.message))
             }}
           />
+          {canManage && <ReviewHistory resourceId={resource.id} />}
         </div>
 
         <aside className="space-y-4">
           {canManage && resource.status !== 'archived' && (
             <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
               <h3 className="text-sm font-semibold text-card-foreground">Manage metadata</h3>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">Changes are authorization-checked by the backend.</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">Changes are authorization-checked by the backend. Editing approved or rejected content returns it to pending review.</p>
               <Button asChild className="mt-4 w-full"><Link to={`/resources/${resource.id}/edit`}><Edit3 aria-hidden="true" /> Edit resource</Link></Button>
             </section>
           )}

@@ -1,8 +1,8 @@
 # EduVault
 
-EduVault is a university Digital Learning Resource Management System. Phase 4 adds real multi-file learning materials to the PostgreSQL-backed catalog. Files are streamed into private local storage, validated, recorded as `ResourceFile` rows, and delivered only through authorization-checked FastAPI endpoints.
+EduVault is a university Digital Learning Resource Management System. Phase 5 adds a complete administrator approval workflow to the PostgreSQL-backed catalog: pending submissions are reviewed with their private attachments, decisions are committed atomically, and every approval or rejection is preserved in an immutable audit history.
 
-The full administrator approval/rejection interface, inline previews, video streaming, and download-history recording remain intentionally reserved for later phases.
+Inline previews, video streaming, notifications, and download-history recording remain intentionally reserved for later phases.
 
 ## Technology stack
 
@@ -13,7 +13,7 @@ The full administrator approval/rejection interface, inline previews, video stre
 | Database | PostgreSQL with Psycopg 3 |
 | Storage | Private local backend directory behind a replaceable storage service |
 
-## Implemented features — Phases 1–4
+## Implemented features — Phases 1–5
 
 - Responsive landing, dashboard, library, login, registration, resource detail, lecturer, and admin catalog routes
 - Light, dark, and system themes with the existing EduVault visual identity
@@ -29,10 +29,14 @@ The full administrator approval/rejection interface, inline previews, video stre
 - Public attachment metadata for approved resources and authenticated streaming downloads with IDOR protection
 - Lecturer/admin attachment management with upload progress, drag-and-drop, friendly errors, and delete confirmation
 - Compensating file cleanup when metadata commits fail and quarantine/restore behavior when deletion commits fail
+- Administrator-only pending queue with server-side search, filters, pagination, sorting, and attachment counts
+- Attachment-gated approval, reasoned rejection, row-locked stale-decision protection, and atomic audit persistence
+- Permanent resource review history for administrators and owning lecturers across edit/resubmission cycles
+- Real administrator and lecturer dashboard counts scoped by role
 - Administrator catalog management UI with accessible inline editing and deletion confirmation
 - Nested API summaries for category, subject, and uploader data without exposing password hashes
 - Idempotent catalog seed command and safe interactive administrator/lecturer bootstrap commands
-- 97 isolated backend tests plus an optional marked PostgreSQL integration-test path (no SQLite substitute)
+- 141 isolated backend tests plus three optional marked PostgreSQL integration tests (no SQLite substitute)
 
 Phase 1 mock resources remain only in `frontend/src/data` as design reference. No production page imports them.
 
@@ -148,18 +152,20 @@ The frontend defaults to `http://127.0.0.1:8000/api/v1`. Change `VITE_API_BASE_U
 | `http://127.0.0.1:5173/resources/:id` | Metadata and authorized attachments |
 | `http://127.0.0.1:5173/my-resources` | Lecturer-owned resource workspace |
 | `http://127.0.0.1:5173/resources/new` | Lecturer/admin metadata creation |
+| `http://127.0.0.1:5173/admin/reviews` | Administrator pending-review queue |
+| `http://127.0.0.1:5173/admin/reviews/:id` | Administrator review detail and decision |
 | `http://127.0.0.1:5173/admin/catalog` | Administrator category/subject management |
 | `http://127.0.0.1:8000/docs` | OpenAPI/Swagger documentation |
 
-## Development-only approved demo record
+## Development-only review helper
 
-The Phase 5 review interface does not exist yet. If a local demonstration needs one approved resource, first create a pending resource as a lecturer, add its attachment, then run this local-only controlled command:
+The standard development workflow is the administrator UI at `/admin/reviews`. For scripted local setup only, a pending resource with at least one attachment can also be approved with:
 
 ```powershell
 python -m app.scripts.approve_resource_for_development --resource-id 1 --admin-email admin@university.edu
 ```
 
-The command refuses to run unless `APP_ENV=development`, requires an active administrator, and is not an HTTP endpoint. Do not use it as a production review workflow.
+The command refuses to run unless `APP_ENV=development`, requires an active administrator, and uses the same audited, attachment-gated review service as the API. It is not an HTTP endpoint or a production workflow.
 
 ## Validation and tests
 
@@ -176,7 +182,7 @@ npm run lint
 npm run build
 ```
 
-The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL query-path test, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
+The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL catalog, attachment, and review-lifecycle tests, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
 
 ```powershell
 $env:TEST_DATABASE_URL = 'postgresql+psycopg://eduvault:password@localhost:5432/eduvault_test'
@@ -185,14 +191,15 @@ $env:TEST_DATABASE_URL = 'postgresql+psycopg://eduvault:password@localhost:5432/
 
 The test fails closed if `TEST_DATABASE_URL` matches `DATABASE_URL`, is not PostgreSQL, or does not name a test database.
 
-## Manual attachment verification
+## Manual review lifecycle verification
 
 1. Sign in as a lecturer, create resource metadata, and add a PDF from the resource detail or edit page.
-2. Add a second supported file, refresh, download the first file, then delete it and confirm the second persists.
-3. Run the development approval command for the remaining resource.
-4. Sign in as a student and download the approved attachment.
-5. Sign out and confirm attachment metadata remains visible but the action says **Sign in to download**.
-6. Sign back in as the lecturer, change an attachment, and confirm the resource returns to `pending`.
+2. Sign in as an administrator, open **Review Queue**, inspect and download the attachment, then approve the submission.
+3. Sign out and confirm the approved metadata appears in the public library; sign in as a student and download the attachment.
+4. As the lecturer, edit the approved metadata and confirm the resource returns to **Pending review** while the approval remains in **Review history**.
+5. As the administrator, reject the resubmission with meaningful feedback.
+6. As the lecturer, confirm the current feedback and permanent decision timeline are visible, then edit and resubmit again.
+7. Add or delete an attachment from an approved/rejected resource and confirm the current state resets to `pending` without deleting review history.
 
 Uploads are not publicly mounted, and API responses omit stored filenames and internal storage paths. Files are validated for format consistency, but malware and antivirus scanning are outside the current student-project scope.
 

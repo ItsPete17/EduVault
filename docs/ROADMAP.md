@@ -43,10 +43,12 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 ## Phase 5 — Admin approval workflow
 
-- [ ] Pending review queue
-- [ ] Approve, reject-with-reason, and archive actions
-- [ ] Lecturer status and rejection feedback
-- [ ] Workflow audit tests
+- [x] Pending-only administrator review queue with filters, pagination, sorting, and attachment counts
+- [x] Attachment-gated approval and reject-with-reason actions
+- [x] Atomic decisions, row-lock stale-review protection, and immutable review audit history
+- [x] Lecturer status, rejection feedback, resubmission behavior, and owned history
+- [x] Real role-scoped administrator and lecturer dashboard summaries
+- [x] Workflow authorization, validation, lifecycle, failure, and optional PostgreSQL tests
 
 ## Phase 6 — Student library and downloads
 
@@ -61,9 +63,9 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 - [ ] Download history views
 - [ ] Saved/favorite resources
-- [ ] Lecturer and administrator summaries
-- [ ] Useful resource and activity statistics
-- [ ] Replace remaining dashboard mock data
+- [x] Lecturer and administrator resource-status summaries (delivered in Phase 5)
+- [~] Useful resource and activity statistics (resource status counts delivered in Phase 5)
+- [~] Replace remaining dashboard mock data (resource panels are API-backed; future activity data remains)
 
 ## Phase 8 — Testing, hardening, and final-project delivery
 

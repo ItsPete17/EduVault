@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,8 @@ class ResourceFileRepository(Protocol):
     def list_for_resource(self, resource_id: int) -> list[ResourceFile]: ...
 
     def get_for_resource(self, resource_id: int, file_id: int) -> ResourceFile | None: ...
+
+    def count_for_resource(self, resource_id: int) -> int: ...
 
     def create(self, attachment: ResourceFile, resource: Resource) -> ResourceFile: ...
 
@@ -39,6 +41,11 @@ class SQLAlchemyResourceFileRepository:
                 ResourceFile.resource_id == resource_id,
             )
         )
+
+    def count_for_resource(self, resource_id: int) -> int:
+        return self.db.scalar(
+            select(func.count(ResourceFile.id)).where(ResourceFile.resource_id == resource_id)
+        ) or 0
 
     def create(self, attachment: ResourceFile, resource: Resource) -> ResourceFile:
         self.db.add(resource)

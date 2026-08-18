@@ -14,6 +14,11 @@ class ResourceStatus(StrEnum):
     ARCHIVED = "archived"
 
 
+class ReviewDecision(StrEnum):
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 class ResourceSort(StrEnum):
     NEWEST = "newest"
     OLDEST = "oldest"

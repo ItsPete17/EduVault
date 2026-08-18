@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 
 import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-route'
 import { AdminCatalogPage } from '@/pages/AdminCatalogPage'
+import { AdminReviewDetailPage } from '@/pages/AdminReviewDetailPage'
+import { AdminReviewQueuePage } from '@/pages/AdminReviewQueuePage'
 import { CreateResourcePage } from '@/pages/CreateResourcePage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
@@ -36,6 +38,8 @@ export default function App() {
           </Route>
           <Route element={<RoleRoute allowedRoles={['admin']} />}>
             <Route path="/admin/catalog" element={<AdminCatalogPage />} />
+            <Route path="/admin/reviews" element={<AdminReviewQueuePage />} />
+            <Route path="/admin/reviews/:resourceId" element={<AdminReviewDetailPage />} />
           </Route>
         </Route>
       </Route>

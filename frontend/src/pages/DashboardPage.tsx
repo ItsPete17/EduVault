@@ -2,12 +2,14 @@ import {
   ArrowRight,
   BookOpenText,
   CheckCircle2,
+  ClipboardCheck,
   FileClock,
   FileText,
   FolderTree,
   Search,
   ShieldCheck,
   SquarePlus,
+  XCircle,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -18,8 +20,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/auth-context'
 import { useHealth } from '@/hooks/use-health'
 import { cn } from '@/lib/utils'
+import { getResourceStats } from '@/services/reviews'
 import { getResources } from '@/services/resources'
-import type { LearningResource } from '@/types/resource'
+import type { LearningResource, ResourceStats } from '@/types/resource'
 
 function IntegrationCard() {
   const health = useHealth()
@@ -49,6 +52,7 @@ export function DashboardPage() {
   const { user } = useAuth()
   const [resources, setResources] = useState<LearningResource[]>([])
   const [total, setTotal] = useState<number | null>(null)
+  const [resourceStats, setResourceStats] = useState<ResourceStats | null>(null)
   const [loading, setLoading] = useState(true)
   const firstName = user?.fullName.split(' ')[0] ?? 'there'
   const today = new Intl.DateTimeFormat('en-US', {
@@ -59,11 +63,15 @@ export function DashboardPage() {
 
   useEffect(() => {
     let active = true
-    getResources({ size: 4 })
-      .then((result) => {
+    const statsRequest = user?.role === 'admin' || user?.role === 'lecturer'
+      ? getResourceStats()
+      : Promise.resolve(null)
+    Promise.all([getResources({ size: 4 }), statsRequest])
+      .then(([result, statsResult]) => {
         if (!active) return
         setResources(result.items)
         setTotal(result.total)
+        setResourceStats(statsResult)
       })
       .catch(() => {
         if (active) setTotal(null)
@@ -72,14 +80,29 @@ export function DashboardPage() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [])
+  }, [user?.role])
 
-  const stats = [
-    { label: 'Approved resources', value: total === null ? '—' : total.toLocaleString(), detail: 'Live public catalog', icon: BookOpenText, tone: 'bg-primary-soft text-primary' },
-    { label: 'Catalog records', value: 'Live', detail: 'PostgreSQL-backed', icon: FolderTree, tone: 'bg-success-soft text-success' },
-    { label: 'File attachments', value: 'Phase 4', detail: 'No files are simulated', icon: FileClock, tone: 'bg-warning-soft text-warning' },
-    { label: 'Your access', value: user?.role === 'admin' ? 'Admin' : user?.role === 'lecturer' ? 'Lecturer' : 'Student', detail: 'Backend-authorized role', icon: ShieldCheck, tone: 'bg-muted text-muted-foreground' },
-  ]
+  const realValue = (value: number | undefined) => value === undefined ? '—' : value.toLocaleString()
+  const stats = user?.role === 'admin'
+    ? [
+        { label: 'Pending review', value: realValue(resourceStats?.pending), detail: 'Waiting for an admin decision', icon: ClipboardCheck, tone: 'bg-warning-soft text-warning' },
+        { label: 'Approved', value: realValue(resourceStats?.approved), detail: 'Visible in the public library', icon: CheckCircle2, tone: 'bg-success-soft text-success' },
+        { label: 'Rejected', value: realValue(resourceStats?.rejected), detail: 'Returned with feedback', icon: XCircle, tone: 'bg-danger-soft text-danger' },
+        { label: 'All records', value: realValue(resourceStats?.total), detail: 'Includes archived resources', icon: FolderTree, tone: 'bg-primary-soft text-primary' },
+      ]
+    : user?.role === 'lecturer'
+      ? [
+          { label: 'Pending review', value: realValue(resourceStats?.pending), detail: 'Your submissions awaiting review', icon: FileClock, tone: 'bg-warning-soft text-warning' },
+          { label: 'Approved', value: realValue(resourceStats?.approved), detail: 'Your published resources', icon: CheckCircle2, tone: 'bg-success-soft text-success' },
+          { label: 'Rejected', value: realValue(resourceStats?.rejected), detail: 'Your resources needing changes', icon: XCircle, tone: 'bg-danger-soft text-danger' },
+          { label: 'My resources', value: realValue(resourceStats?.total), detail: 'All of your resource records', icon: BookOpenText, tone: 'bg-primary-soft text-primary' },
+        ]
+      : [
+          { label: 'Approved resources', value: total === null ? '—' : total.toLocaleString(), detail: 'Live public catalog', icon: BookOpenText, tone: 'bg-primary-soft text-primary' },
+          { label: 'Catalog records', value: 'Live', detail: 'PostgreSQL-backed', icon: FolderTree, tone: 'bg-success-soft text-success' },
+          { label: 'Private attachments', value: 'Secure', detail: 'Authorized downloads only', icon: FileClock, tone: 'bg-warning-soft text-warning' },
+          { label: 'Your access', value: 'Student', detail: 'Backend-authorized role', icon: ShieldCheck, tone: 'bg-muted text-muted-foreground' },
+        ]
 
   return (
     <div className="space-y-6">
@@ -136,6 +159,7 @@ export function DashboardPage() {
             {user?.role === 'lecturer' && <Button asChild variant="secondary" className="justify-start"><Link to="/resources/new"><SquarePlus aria-hidden="true" /> Create resource metadata</Link></Button>}
             {user?.role === 'lecturer' && <Button asChild variant="secondary" className="justify-start"><Link to="/my-resources"><BookOpenText aria-hidden="true" /> Manage my resources</Link></Button>}
             {user?.role === 'admin' && <Button asChild variant="secondary" className="justify-start"><Link to="/admin/catalog"><FolderTree aria-hidden="true" /> Manage catalog</Link></Button>}
+            {user?.role === 'admin' && <Button asChild variant="secondary" className="justify-start"><Link to="/admin/reviews"><ClipboardCheck aria-hidden="true" /> Review pending resources</Link></Button>}
           </div>
         </section>
       </div>

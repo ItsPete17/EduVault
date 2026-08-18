@@ -1,20 +1,23 @@
 import argparse
-from datetime import datetime, timezone
 
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
-from app.core.enums import ResourceStatus, UserRole
+from app.core.enums import ReviewDecision, UserRole
+from app.core.exceptions import ConflictError, NotFoundError, ReviewPersistenceError
 from app.core.validation import normalize_email
 from app.db.session import SessionLocal
-from app.models.resource import Resource
 from app.models.user import User
+from app.repositories.resource import SQLAlchemyResourceRepository
+from app.repositories.resource_file import SQLAlchemyResourceFileRepository
+from app.repositories.review import SQLAlchemyReviewRepository
+from app.schemas.review import ReviewRequest
+from app.services.review import ReviewService
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Approve one demo resource before the Phase 5 review workflow exists"
+        description="Create a development-only approval through the audited review service"
     )
     parser.add_argument("--resource-id", type=int, required=True)
     parser.add_argument("--admin-email", required=True)
@@ -29,26 +32,25 @@ def main() -> None:
     if args.resource_id <= 0:
         raise SystemExit("Resource ID must be positive")
 
-    try:
-        with SessionLocal() as db:
-            admin = db.scalar(
-                select(User).where(User.email == normalize_email(args.admin_email))
+    with SessionLocal() as db:
+        admin = db.scalar(
+            select(User).where(User.email == normalize_email(args.admin_email))
+        )
+        if admin is None or admin.role != UserRole.ADMIN or not admin.is_active:
+            raise SystemExit("An active administrator with that email was not found")
+        service = ReviewService(
+            SQLAlchemyResourceRepository(db),
+            SQLAlchemyResourceFileRepository(db),
+            SQLAlchemyReviewRepository(db),
+        )
+        try:
+            service.review(
+                admin,
+                args.resource_id,
+                ReviewRequest(decision=ReviewDecision.APPROVED),
             )
-            if admin is None or admin.role != UserRole.ADMIN or not admin.is_active:
-                raise SystemExit("An active administrator with that email was not found")
-            resource = db.get(Resource, args.resource_id)
-            if resource is None:
-                raise SystemExit("Resource not found")
-            if resource.status == ResourceStatus.ARCHIVED:
-                raise SystemExit("Archived resources cannot be approved")
-
-            resource.status = ResourceStatus.APPROVED
-            resource.approved_by = admin.id
-            resource.approved_at = datetime.now(timezone.utc)
-            resource.rejection_reason = None
-            db.commit()
-    except SQLAlchemyError as exc:
-        raise SystemExit("Could not approve the development resource") from exc
+        except (ConflictError, NotFoundError, ReviewPersistenceError) as exc:
+            raise SystemExit(str(exc)) from exc
 
     print(f"Development resource approved: {args.resource_id}")
 

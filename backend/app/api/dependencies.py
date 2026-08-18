@@ -17,6 +17,7 @@ from app.repositories.resource_file import (
     ResourceFileRepository,
     SQLAlchemyResourceFileRepository,
 )
+from app.repositories.review import ReviewRepository, SQLAlchemyReviewRepository
 from app.repositories.user import SQLAlchemyUserRepository, UserRepository
 from app.services.storage import LocalStorageService, StorageService
 
@@ -42,6 +43,10 @@ def get_resource_file_repository(
     db: Annotated[Session, Depends(get_db)],
 ) -> ResourceFileRepository:
     return SQLAlchemyResourceFileRepository(db)
+
+
+def get_review_repository(db: Annotated[Session, Depends(get_db)]) -> ReviewRepository:
+    return SQLAlchemyReviewRepository(db)
 
 
 def get_storage_service() -> StorageService:
