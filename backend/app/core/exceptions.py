@@ -40,3 +40,7 @@ class ReviewPersistenceError(Exception):
 
 class DownloadHistoryPersistenceError(Exception):
     """Raised when an authorized transfer event cannot be recorded safely."""
+
+
+class EngagementPersistenceError(Exception):
+    """Raised when saved-resource or view-history persistence fails safely."""

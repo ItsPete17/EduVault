@@ -15,7 +15,7 @@ EduVault will provide a single, searchable, role-aware learning resource library
 - Search and filter approved resources
 - View approved resource and attachment information
 - Download authorized materials
-- Review download history and, later, save favorites
+- Save approved resources and review separate download/view activity histories
 
 ### Lecturer
 
@@ -70,6 +70,8 @@ Only approved resources appear in the public/student library. Metadata edits and
 - **ResourceFile:** private storage metadata for one file attached to a resource
 - **ResourceReview:** immutable administrator decision, reason, reviewer, and decision time for a resource
 - **DownloadHistory:** immutable personal transfer event connecting a user, resource, optional attachment, and download time
+- **SavedResource:** unique personal bookmark relationship between a user and resource
+- **ResourceViewHistory:** authenticated accessible Resource Detail event, separate from downloads
 
 ## Architecture
 
@@ -91,3 +93,5 @@ Phase 4 accepts PDF, legacy Word/PowerPoint, OOXML Word/PowerPoint, ZIP, and MP4
 Phase 5 provides a pending-only administrator queue, complete resource/attachment review, approve and reject actions, permanent decision timelines, and role-scoped dashboard counts. PostgreSQL row locking prevents stale concurrent decisions, and resource-state changes and audit inserts are atomic. Review history remains immutable.
 
 Phase 6 uses the same backend authorization policy for preview and download. PDF previews are authenticated inline streams fetched by Axios and displayed through short-lived browser Blob URLs; credentials never appear in a URL and previewing never creates a history event. An explicit download creates exactly one `DownloadHistory` row after authorization and a successful private-object open, before streaming begins. Users can query only their own searchable, sortable, paginated history. Resource archival retains events, and attachment deletion sets the optional attachment reference to null rather than deleting the event.
+
+Phase 7 adds persistent saved resources and explicit authenticated view events. Saving is restricted to currently approved content; the relationship remains when an edit makes a resource private, but list and status APIs stop returning its metadata until re-approval. A view means an authenticated user successfully opened an accessible Resource Detail page through the explicit view endpoint. Same-user/same-resource events within 60 seconds are suppressed. Personal history is self-scoped, lecturer analytics aggregate only owned resources, and administrator analytics expose global counts and approved top resources without individual student identities. PostgreSQL performs counts, month filtering, grouping, and top-five ranking. React routes load lazily so the initial application shell no longer carries every page.

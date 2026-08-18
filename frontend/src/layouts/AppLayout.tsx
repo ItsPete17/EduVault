@@ -1,5 +1,6 @@
 import {
   Bell,
+  Bookmark,
   ClipboardCheck,
   Files,
   History,
@@ -87,7 +88,8 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
     ? [
         { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
         { label: 'Library', to: '/library', icon: Search },
-        { label: 'Download History', to: '/download-history', icon: History },
+        { label: 'Saved Resources', to: '/saved-resources', icon: Bookmark },
+        { label: 'Activity History', to: '/download-history', icon: History },
       ]
     : [{ label: 'Library', to: '/library', icon: Search }]
 
@@ -155,7 +157,9 @@ export function AppLayout() {
   const pageCopy = location.pathname === '/library'
     ? { title: 'Resource Library', description: 'Discover approved learning materials.' }
     : location.pathname === '/download-history'
-      ? { title: 'Download History', description: 'Review your personal file-transfer activity.' }
+      ? { title: 'Activity History', description: 'Review your personal views and file transfers.' }
+    : location.pathname === '/saved-resources'
+      ? { title: 'Saved Resources', description: 'Return to your approved learning collection.' }
     : location.pathname === '/my-resources'
       ? { title: 'My Resources', description: 'Manage your learning-resource metadata.' }
       : location.pathname === '/resources/new'

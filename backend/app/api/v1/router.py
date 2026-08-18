@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    analytics,
     auth,
     categories,
     download_history,
@@ -8,15 +9,21 @@ from app.api.v1.endpoints import (
     resource_files,
     resources,
     reviews,
+    saved_resources,
     subjects,
+    view_history,
 )
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["Health"])
 api_router.include_router(auth.router, tags=["Authentication"])
+api_router.include_router(analytics.router, tags=["Analytics"])
 api_router.include_router(categories.router, tags=["Categories"])
 api_router.include_router(subjects.router, tags=["Subjects"])
 api_router.include_router(download_history.router, tags=["Download history"])
+api_router.include_router(saved_resources.router, tags=["Saved resources"])
+api_router.include_router(view_history.history_router, tags=["View history"])
+api_router.include_router(view_history.resource_router, tags=["Resource views"])
 api_router.include_router(resource_files.router, tags=["Resource files"])
 api_router.include_router(reviews.router, tags=["Resource reviews"])
 api_router.include_router(resources.router, tags=["Resources"])

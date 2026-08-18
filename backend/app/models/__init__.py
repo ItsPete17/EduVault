@@ -2,7 +2,9 @@ from app.models.category import Category
 from app.models.download_history import DownloadHistory
 from app.models.resource import Resource
 from app.models.resource_file import ResourceFile
+from app.models.resource_view_history import ResourceViewHistory
 from app.models.resource_review import ResourceReview
+from app.models.saved_resource import SavedResource
 from app.models.subject import Subject
 from app.models.user import User
 
@@ -11,7 +13,9 @@ __all__ = [
     "DownloadHistory",
     "Resource",
     "ResourceFile",
+    "ResourceViewHistory",
     "ResourceReview",
+    "SavedResource",
     "Subject",
     "User",
 ]

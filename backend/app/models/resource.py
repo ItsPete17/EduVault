@@ -11,7 +11,9 @@ if TYPE_CHECKING:
     from app.models.category import Category
     from app.models.download_history import DownloadHistory
     from app.models.resource_file import ResourceFile
+    from app.models.resource_view_history import ResourceViewHistory
     from app.models.resource_review import ResourceReview
+    from app.models.saved_resource import SavedResource
     from app.models.subject import Subject
     from app.models.user import User
 
@@ -59,5 +61,11 @@ class Resource(TimestampMixin, Base):
     )
     reviews: Mapped[list["ResourceReview"]] = relationship(back_populates="resource")
     downloads: Mapped[list["DownloadHistory"]] = relationship(
+        back_populates="resource", cascade="all, delete-orphan"
+    )
+    saves: Mapped[list["SavedResource"]] = relationship(
+        back_populates="resource", cascade="all, delete-orphan"
+    )
+    views: Mapped[list["ResourceViewHistory"]] = relationship(
         back_populates="resource", cascade="all, delete-orphan"
     )

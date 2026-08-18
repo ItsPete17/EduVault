@@ -2,6 +2,7 @@ export type ResourceStatus = 'pending' | 'approved' | 'rejected' | 'archived'
 export type ResourceSort = 'newest' | 'oldest' | 'title_asc' | 'title_desc'
 export type ReviewDecision = 'approved' | 'rejected'
 export type DownloadHistorySort = 'newest' | 'oldest'
+export type EngagementSort = 'newest' | 'oldest'
 
 export type Category = {
   id: number
@@ -139,4 +140,74 @@ export type DownloadHistoryQuery = {
   page?: number
   size?: number
   sort?: DownloadHistorySort
+}
+
+export type SavedResourceItem = {
+  id: number
+  savedAt: string
+  resource: LearningResource
+}
+
+export type SavedResourcePage = {
+  items: SavedResourceItem[]
+  page: number
+  size: number
+  total: number
+  pages: number
+}
+
+export type EngagementQuery = {
+  search?: string
+  page?: number
+  size?: number
+  sort?: EngagementSort
+}
+
+export type ViewHistoryItem = {
+  id: number
+  viewedAt: string
+  available: boolean
+  resource: LearningResource | null
+}
+
+export type ViewHistoryPage = {
+  items: ViewHistoryItem[]
+  page: number
+  size: number
+  total: number
+  pages: number
+}
+
+export type RankedResource = {
+  id: number
+  title: string
+  status: ResourceStatus
+  count: number
+}
+
+export type PersonalAnalytics = {
+  savedResources: number
+  totalDownloads: number
+  downloadsThisMonth: number
+  totalViews: number
+  viewsThisMonth: number
+}
+
+export type ResourceEngagementAnalytics = {
+  resources: ResourceStats
+  totalDownloads: number
+  downloadsThisMonth: number
+  totalViews: number
+  viewsThisMonth: number
+  topDownloaded: RankedResource[]
+  topViewed: RankedResource[]
+}
+
+export type AdminAnalytics = ResourceEngagementAnalytics & {
+  accounts: {
+    student: number
+    lecturer: number
+    admin: number
+    total: number
+  }
 }

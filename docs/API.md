@@ -386,6 +386,86 @@ The search query escapes SQL wildcard characters and uses parameter-bound SQLAlc
 
 Resource archival retains the event and resource summary. Attachment deletion also retains the event but returns `"file": null`, because the nullable foreign key uses `ON DELETE SET NULL`. Stored filenames, private storage keys, uploader internals, password hashes, and tokens are never exposed.
 
+## Saved resources
+
+All saved-resource routes require an active authenticated user. They implement a normal personal bookmark feature for every role; they do not change publication state or grant resource access.
+
+### `GET /api/v1/saved-resources`
+
+Returns only the current user's saved relationships whose resources are currently `approved`. Parameters are `search` (resource title), `page`, `size`, and `sort=newest|oldest`, where ordering uses the saved timestamp. Each item includes `id`, `saved_at`, and an approved resource summary with category, subject, uploader, and timestamps.
+
+If an approved resource becomes pending, rejected, or archived, its saved row remains but is omitted completely. Re-approval makes it appear again. This current-status join prevents a bookmark from revealing private metadata.
+
+### `GET /api/v1/saved-resources/status`
+
+Accepts `resource_ids` as a comma-separated list of 1–100 positive IDs and returns the subset currently saved by the authenticated user and currently approved:
+
+```json
+{ "resource_ids": [4, 9] }
+```
+
+This batch design supports a page of cards without one saved-status HTTP request per resource.
+
+### `POST /api/v1/saved-resources/{resource_id}`
+
+Saves a currently approved resource and returns `201`. Anonymous callers receive `401`; pending, rejected, archived, or missing resources return privacy-preserving `404`. The `(user_id, resource_id)` database constraint prevents duplicates, and a repeated save returns controlled `409` with `This resource is already saved.`
+
+### `DELETE /api/v1/saved-resources/{resource_id}`
+
+Removes only the current user's relationship and returns `204`. Removal does not require the resource to remain public, so a user can never be trapped with an undeletable private bookmark.
+
+## Authenticated resource views
+
+A view is defined as: **an authenticated user successfully opens an accessible Resource Detail page**. It is intentionally distinct from attachment download and PDF preview.
+
+### `POST /api/v1/resources/{resource_id}/views`
+
+The frontend calls this explicit operation after Resource Detail loads successfully. It uses the same current visibility policy as resource detail:
+
+- student: approved resources;
+- lecturer: approved resources plus owned private resources already allowed by resource detail;
+- administrator: administratively accessible resources.
+
+Anonymous, failed-authorization, and missing-resource requests create no row. Generic resource reads, library cards, search results, preview requests, and background administrator queries also create no row.
+
+The same user/resource pair is suppressed when its latest view occurred within the preceding 60 seconds. This protects counts from React development rerenders and network retries while allowing genuine later revisits. The response indicates whether a row was inserted:
+
+```json
+{ "recorded": true, "viewed_at": "2026-08-19T03:20:00Z" }
+```
+
+### `GET /api/v1/view-history`
+
+Returns only the authenticated user's events with `search`, `page`, `size`, and `sort=newest|oldest`. When the resource remains accessible, the event includes its current summary. If it becomes private or archived for that user, the timestamp remains but the response returns `available: false` and `resource: null`; history therefore cannot bypass current authorization. Search operates only across currently accessible titles.
+
+## Engagement analytics
+
+All monthly values use the current calendar month's UTC boundary. PostgreSQL/SQLAlchemy performs `COUNT`, date filtering, `GROUP BY`, and limited top-five ranking; the API does not load complete histories into Python. Ranked lecturer/admin data contains resource ID, title, status, and aggregate count only—never individual student identity or personal history rows.
+
+### `GET /api/v1/analytics/me`
+
+Any authenticated user receives self-scoped counts:
+
+```json
+{
+  "saved_resources": 3,
+  "total_downloads": 12,
+  "downloads_this_month": 4,
+  "total_views": 21,
+  "views_this_month": 7
+}
+```
+
+The saved count includes only currently approved/available saved resources.
+
+### `GET /api/v1/analytics/lecturer`
+
+Lecturer only. Resource status counts, total/month downloads, total/month views, and top downloaded/viewed lists are restricted by `Resource.uploader_id == current_user.id`. Query parameters cannot select another lecturer. Aggregate output exposes no student names, emails, IDs, or event rows.
+
+### `GET /api/v1/analytics/admin`
+
+Administrator only. Returns global resource/engagement aggregates, account counts by role, and most downloaded/viewed **approved** resources. It complements the pending-review workflow and does not expose personal histories or build a user-surveillance interface.
+
 ## Development commands
 
 From `backend` with the virtual environment active:

@@ -1,25 +1,39 @@
+import { LoaderCircle } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 
 import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-route'
-import { AdminCatalogPage } from '@/pages/AdminCatalogPage'
-import { AdminReviewDetailPage } from '@/pages/AdminReviewDetailPage'
-import { AdminReviewQueuePage } from '@/pages/AdminReviewQueuePage'
-import { CreateResourcePage } from '@/pages/CreateResourcePage'
 import { AppLayout } from '@/layouts/AppLayout'
-import { DashboardPage } from '@/pages/DashboardPage'
-import { DownloadHistoryPage } from '@/pages/DownloadHistoryPage'
-import { LandingPage } from '@/pages/LandingPage'
-import { LibraryPage } from '@/pages/LibraryPage'
-import { LoginPage } from '@/pages/LoginPage'
-import { EditResourcePage } from '@/pages/EditResourcePage'
-import { MyResourcesPage } from '@/pages/MyResourcesPage'
-import { NotFoundPage } from '@/pages/NotFoundPage'
-import { RegisterPage } from '@/pages/RegisterPage'
-import { ResourceDetailPage } from '@/pages/ResourceDetailPage'
+
+const AdminCatalogPage = lazy(() => import('@/pages/AdminCatalogPage').then((module) => ({ default: module.AdminCatalogPage })))
+const AdminReviewDetailPage = lazy(() => import('@/pages/AdminReviewDetailPage').then((module) => ({ default: module.AdminReviewDetailPage })))
+const AdminReviewQueuePage = lazy(() => import('@/pages/AdminReviewQueuePage').then((module) => ({ default: module.AdminReviewQueuePage })))
+const CreateResourcePage = lazy(() => import('@/pages/CreateResourcePage').then((module) => ({ default: module.CreateResourcePage })))
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((module) => ({ default: module.DashboardPage })))
+const DownloadHistoryPage = lazy(() => import('@/pages/DownloadHistoryPage').then((module) => ({ default: module.DownloadHistoryPage })))
+const EditResourcePage = lazy(() => import('@/pages/EditResourcePage').then((module) => ({ default: module.EditResourcePage })))
+const LandingPage = lazy(() => import('@/pages/LandingPage').then((module) => ({ default: module.LandingPage })))
+const LibraryPage = lazy(() => import('@/pages/LibraryPage').then((module) => ({ default: module.LibraryPage })))
+const LoginPage = lazy(() => import('@/pages/LoginPage').then((module) => ({ default: module.LoginPage })))
+const MyResourcesPage = lazy(() => import('@/pages/MyResourcesPage').then((module) => ({ default: module.MyResourcesPage })))
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })))
+const RegisterPage = lazy(() => import('@/pages/RegisterPage').then((module) => ({ default: module.RegisterPage })))
+const ResourceDetailPage = lazy(() => import('@/pages/ResourceDetailPage').then((module) => ({ default: module.ResourceDetailPage })))
+const SavedResourcesPage = lazy(() => import('@/pages/SavedResourcesPage').then((module) => ({ default: module.SavedResourcesPage })))
+
+function RouteLoader() {
+  return (
+    <div className="flex min-h-80 flex-col items-center justify-center gap-3 text-center" role="status">
+      <span className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary"><LoaderCircle className="size-5 animate-spin" aria-hidden="true" /></span>
+      <p className="text-sm font-semibold text-foreground">Opening your workspace…</p>
+      <p className="text-xs text-muted-foreground">Loading only the page you requested.</p>
+    </div>
+  )
+}
 
 export default function App() {
   return (
-    <Routes>
+    <Suspense fallback={<RouteLoader />}><Routes>
       <Route path="/" element={<LandingPage />} />
       <Route element={<GuestRoute />}>
         <Route path="/login" element={<LoginPage />} />
@@ -31,6 +45,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/download-history" element={<DownloadHistoryPage />} />
+          <Route path="/saved-resources" element={<SavedResourcesPage />} />
           <Route element={<RoleRoute allowedRoles={['lecturer']} />}>
             <Route path="/my-resources" element={<MyResourcesPage />} />
           </Route>
@@ -46,6 +61,6 @@ export default function App() {
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    </Routes></Suspense>
   )
 }

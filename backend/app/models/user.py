@@ -9,7 +9,9 @@ from app.db.base_class import Base, TimestampMixin
 if TYPE_CHECKING:
     from app.models.download_history import DownloadHistory
     from app.models.resource import Resource
+    from app.models.resource_view_history import ResourceViewHistory
     from app.models.resource_review import ResourceReview
+    from app.models.saved_resource import SavedResource
 
 
 class User(TimestampMixin, Base):
@@ -39,5 +41,11 @@ class User(TimestampMixin, Base):
         back_populates="reviewer"
     )
     download_history: Mapped[list["DownloadHistory"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    saved_resources: Mapped[list["SavedResource"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    view_history: Mapped[list["ResourceViewHistory"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )

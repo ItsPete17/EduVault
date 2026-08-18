@@ -1,11 +1,14 @@
 import {
   AlertCircle,
   ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
   BookOpenText,
   CalendarDays,
   Edit3,
   FolderOpen,
   GraduationCap,
+  LoaderCircle,
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
@@ -18,7 +21,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/auth-context'
-import { getResource } from '@/services/resources'
+import { getSavedResourceIds, removeSavedResource, saveResource } from '@/services/saved-resources'
+import { getResource, recordResourceView } from '@/services/resources'
 import type { LearningResource, ResourceStatus } from '@/types/resource'
 
 const statusTone: Record<ResourceStatus, 'neutral' | 'success' | 'warning' | 'danger'> = {
@@ -40,6 +44,9 @@ export function ResourceDetailPage() {
   const [resource, setResource] = useState<LearningResource | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState((location.state as { message?: string } | null)?.message ?? null)
 
   useEffect(() => {
@@ -62,6 +69,45 @@ export function ResourceDetailPage() {
       })
     return () => { active = false }
   }, [id])
+
+  useEffect(() => {
+    if (!resource || !user) return
+    let active = true
+    recordResourceView(resource.id).catch(() => undefined)
+    if (resource.status !== 'approved') {
+      setSaved(false)
+      return () => { active = false }
+    }
+    getSavedResourceIds([resource.id])
+      .then((ids) => {
+        if (active) setSaved(ids.includes(resource.id))
+      })
+      .catch((requestError: Error) => {
+        if (active) setActionError(requestError.message)
+      })
+    return () => { active = false }
+  }, [resource, user])
+
+  const handleSavedToggle = async () => {
+    if (!resource) return
+    setSaving(true)
+    setActionError(null)
+    try {
+      if (saved) {
+        await removeSavedResource(resource.id)
+        setSaved(false)
+        setNotice('Removed from Saved Resources.')
+      } else {
+        await saveResource(resource.id)
+        setSaved(true)
+        setNotice('Saved for quick access.')
+      }
+    } catch (requestError) {
+      setActionError((requestError as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   if (loading) {
     return <div className="grid gap-6 lg:grid-cols-[1fr_320px]"><Skeleton className="h-[520px] rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div>
@@ -91,6 +137,12 @@ export function ResourceDetailPage() {
         <div className="flex items-start justify-between gap-4 rounded-xl border border-success/20 bg-success-soft px-4 py-3 text-sm text-success" role="status">
           <p>{notice}</p>
           <button type="button" onClick={() => setNotice(null)} className="font-semibold">Dismiss</button>
+        </div>
+      )}
+      {actionError && (
+        <div className="flex items-start gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>{actionError}</p>
         </div>
       )}
 
@@ -146,6 +198,20 @@ export function ResourceDetailPage() {
         </div>
 
         <aside className="space-y-4">
+          {resource.status === 'approved' && (
+            <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
+              <h3 className="text-sm font-semibold text-card-foreground">Keep this resource handy</h3>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">Saved Resources remain personal and always follow the resource's current approval state.</p>
+              {user ? (
+                <Button type="button" variant={saved ? 'secondary' : 'default'} className="mt-4 w-full" onClick={handleSavedToggle} disabled={saving} aria-pressed={saved}>
+                  {saving ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : saved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}
+                  {saving ? 'Updating…' : saved ? 'Saved · Remove' : 'Save resource'}
+                </Button>
+              ) : (
+                <Button asChild variant="secondary" className="mt-4 w-full"><Link to="/login" state={{ from: location.pathname }}><Bookmark aria-hidden="true" /> Sign in to save</Link></Button>
+              )}
+            </section>
+          )}
           {canManage && resource.status !== 'archived' && (
             <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
               <h3 className="text-sm font-semibold text-card-foreground">Manage metadata</h3>

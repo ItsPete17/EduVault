@@ -1,8 +1,8 @@
 # EduVault
 
-EduVault is a university Digital Learning Resource Management System. Phase 6 completes the student access loop with authenticated inline PDF previews, secure explicit downloads, and a persistent personal download history while preserving the private-storage and administrator-review boundaries from earlier phases.
+EduVault is a university Digital Learning Resource Management System. Phase 7 adds persistent saved resources, authenticated view history, personal and role-scoped engagement analytics, real dashboards, and route-level frontend code splitting while preserving every earlier privacy and review boundary.
 
-Video streaming, notifications, favorites, and aggregate download analytics remain intentionally reserved for later phases.
+Video streaming, notifications, comments, ratings, messaging, and recommendations remain intentionally reserved for later phases.
 
 ## Technology stack
 
@@ -13,7 +13,7 @@ Video streaming, notifications, favorites, and aggregate download analytics rema
 | Database | PostgreSQL with Psycopg 3 |
 | Storage | Private local backend directory behind a replaceable storage service |
 
-## Implemented features — Phases 1–6
+## Implemented features — Phases 1–7
 
 - Responsive landing, dashboard, library, login, registration, resource detail, lecturer, and admin catalog routes
 - Light, dark, and system themes with the existing EduVault visual identity
@@ -30,17 +30,21 @@ Video streaming, notifications, favorites, and aggregate download analytics rema
 - Authenticated inline PDF preview through temporary browser Blob URLs with no JWTs in URLs and no preview history events
 - One persistent `DownloadHistory` event per authorized explicit download, linked to its attachment while that attachment exists
 - Self-scoped download-history API and responsive history page with search, sorting, pagination, and retained events after archival or attachment deletion
+- Persistent unique saved-resource relationships with approved-only list/status queries and safe reappearance after re-approval
+- Explicit authenticated Resource Detail view events with a documented 60-second duplicate-suppression window
+- Combined personal Activity History for downloads and recently viewed resources without private-metadata leakage
+- PostgreSQL aggregate personal, lecturer-owned, and administrator analytics with UTC monthly boundaries and limited top-resource rankings
 - Lecturer/admin attachment management with upload progress, drag-and-drop, friendly errors, and delete confirmation
 - Compensating file cleanup when metadata commits fail and quarantine/restore behavior when deletion commits fail
 - Administrator-only pending queue with server-side search, filters, pagination, sorting, and attachment counts
 - Attachment-gated approval, reasoned rejection, row-locked stale-decision protection, and atomic audit persistence
 - Permanent resource review history for administrators and owning lecturers across edit/resubmission cycles
-- Real administrator and lecturer dashboard counts scoped by role
-- Real student total-download count, recent-download activity, and recent approved resources
+- Real role dashboards for student saved/download/view summaries, lecturer-owned engagement, and aggregate administrator operations
+- Route-level React lazy loading with dedicated page chunks and a substantially smaller initial entry bundle
 - Administrator catalog management UI with accessible inline editing and deletion confirmation
 - Nested API summaries for category, subject, and uploader data without exposing password hashes
 - Idempotent catalog seed command and safe interactive administrator/lecturer bootstrap commands
-- 172 isolated backend tests plus four optional marked PostgreSQL integration tests (no SQLite substitute)
+- 216 isolated backend tests plus five optional marked PostgreSQL integration tests (no SQLite substitute)
 
 Phase 1 mock resources remain only in `frontend/src/data` as design reference. No production page imports them.
 
@@ -154,7 +158,8 @@ The frontend defaults to `http://127.0.0.1:8000/api/v1`. Change `VITE_API_BASE_U
 | --- | --- |
 | `http://127.0.0.1:5173/library` | Real approved-resource library |
 | `http://127.0.0.1:5173/resources/:id` | Metadata and authorized attachments |
-| `http://127.0.0.1:5173/download-history` | Authenticated user's personal download history |
+| `http://127.0.0.1:5173/saved-resources` | Authenticated user's approved saved collection |
+| `http://127.0.0.1:5173/download-history` | Authenticated user's download and view activity |
 | `http://127.0.0.1:5173/my-resources` | Lecturer-owned resource workspace |
 | `http://127.0.0.1:5173/resources/new` | Lecturer/admin metadata creation |
 | `http://127.0.0.1:5173/admin/reviews` | Administrator pending-review queue |
@@ -187,7 +192,9 @@ npm run lint
 npm run build
 ```
 
-The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL catalog, attachment, review, and download-history lifecycle tests, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
+Phase 7 uses `React.lazy` and `Suspense` at route boundaries. The Phase 6 baseline placed `545.80 kB` in one initial JavaScript entry and triggered Vite's 500 kB warning. The Phase 7 build reduces the shared entry to approximately `372.45 kB`, creates separate page/feature chunks, and no longer emits that warning without changing the threshold.
+
+The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL catalog, attachment, review, download-history, and engagement-analytics lifecycle tests, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
 
 ```powershell
 $env:TEST_DATABASE_URL = 'postgresql+psycopg://eduvault:password@localhost:5432/eduvault_test'
@@ -206,6 +213,9 @@ The test fails closed if `TEST_DATABASE_URL` matches `DATABASE_URL`, is not Post
 6. As the administrator, reject the resubmission with meaningful feedback.
 7. As the lecturer, confirm the current feedback and permanent decision timeline are visible, then edit and resubmit again.
 8. Add or delete an attachment from an approved/rejected resource and confirm the current state resets to `pending` without deleting review or download history. Deleted attachment metadata becomes unavailable in the retained download event.
+9. As a student, open an approved Resource Detail page, save it, download a file, and verify the dashboard plus **Saved Resources** and both **Activity History** tabs update.
+10. As the lecturer, edit that approved resource and confirm saved/view APIs do not reveal its private metadata while the relationships/events remain; re-approve it as an administrator and confirm the saved item becomes available again.
+11. Confirm lecturer analytics contain only owned aggregate resource engagement and administrator analytics contain global aggregates without individual student identities.
 
 Uploads are not publicly mounted, and API responses omit stored filenames and internal storage paths. Files are validated for format consistency, but malware and antivirus scanning are outside the current student-project scope.
 

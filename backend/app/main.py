@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.exceptions import (
     ConflictError,
     DownloadHistoryPersistenceError,
+    EngagementPersistenceError,
     FileTooLargeError,
     FileValidationError,
     ForbiddenError,
@@ -32,7 +33,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title=settings.app_name,
     description="REST API for the EduVault learning resource platform.",
-    version="0.6.0",
+    version="0.7.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
@@ -121,6 +122,16 @@ def handle_download_history_persistence(
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "The authorized download could not be recorded safely."},
+    )
+
+
+@app.exception_handler(EngagementPersistenceError)
+def handle_engagement_persistence(
+    _: Request, __: EngagementPersistenceError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "The engagement record could not be saved safely."},
     )
 
 

@@ -8,7 +8,7 @@ import type {
   ResourceStatus,
 } from '@/types/resource'
 
-type ApiResource = {
+export type ApiResource = {
   id: number
   title: string
   description: string | null
@@ -29,7 +29,7 @@ type ApiResourcePage = {
   pages: number
 }
 
-const mapResource = (item: ApiResource): LearningResource => ({
+export const mapResource = (item: ApiResource): LearningResource => ({
   id: item.id,
   title: item.title,
   description: item.description,
@@ -108,5 +108,14 @@ export async function archiveResource(id: number): Promise<void> {
     await apiClient.delete(`/resources/${id}`)
   } catch (error) {
     throw toApiError(error, 'Unable to archive the resource.')
+  }
+}
+
+export async function recordResourceView(id: number): Promise<boolean> {
+  try {
+    const response = await apiClient.post<{ recorded: boolean }>(`/resources/${id}/views`)
+    return response.data.recorded
+  } catch (error) {
+    throw toApiError(error, 'Unable to record this resource view.')
   }
 }

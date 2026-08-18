@@ -29,3 +29,8 @@ class ResourceSort(StrEnum):
 class DownloadHistorySort(StrEnum):
     NEWEST = "newest"
     OLDEST = "oldest"
+
+
+class EngagementSort(StrEnum):
+    NEWEST = "newest"
+    OLDEST = "oldest"

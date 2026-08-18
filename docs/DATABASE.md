@@ -18,6 +18,10 @@ erDiagram
     USER ||--o{ DOWNLOAD_HISTORY : creates
     RESOURCE ||--o{ DOWNLOAD_HISTORY : records
     RESOURCE_FILE |o--o{ DOWNLOAD_HISTORY : transferred_as
+    USER ||--o{ SAVED_RESOURCE : bookmarks
+    RESOURCE ||--o{ SAVED_RESOURCE : saved_as
+    USER ||--o{ RESOURCE_VIEW_HISTORY : views
+    RESOURCE ||--o{ RESOURCE_VIEW_HISTORY : viewed_as
 
     USER {
         int id PK
@@ -89,6 +93,20 @@ erDiagram
         int resource_file_id FK
         datetime downloaded_at
     }
+
+    SAVED_RESOURCE {
+        int id PK
+        int user_id FK
+        int resource_id FK
+        datetime created_at
+    }
+
+    RESOURCE_VIEW_HISTORY {
+        int id PK
+        int user_id FK
+        int resource_id FK
+        datetime viewed_at
+    }
 ```
 
 ## Entities in plain English
@@ -142,6 +160,16 @@ Records one successful authorized explicit transfer initiation, including the us
 
 `resource_file_id` is nullable for backward compatibility and uses `ON DELETE SET NULL`. Deleting an attachment therefore preserves the event and its parent resource context while omitting unavailable file metadata from the API. Archiving a resource is only a status transition and also preserves its history. Physical deletion of the related user or resource remains a controlled cascading maintenance behavior.
 
+### SavedResource
+
+Stores a persistent personal bookmark with a unique constraint on `(user_id, resource_id)`. Duplicate saves return a controlled conflict. The row remains when an approved resource becomes pending, rejected, or archived, but all normal saved-list and saved-status queries join the current `Resource` and require `approved`; private metadata is therefore never returned through the bookmark relationship. Re-approval makes the same saved row visible again. Future controlled physical user/resource deletion cascades the relationship.
+
+### ResourceViewHistory
+
+Stores an authenticated successful Resource Detail view independently from `DownloadHistory`. Application logic queries the latest same-user/same-resource event and suppresses another insert during the following 60 seconds. Indexed user/time, resource/time, and user/resource/time paths support personal history, monthly aggregates, ranking, and suppression checks.
+
+Archival is a status transition and does not remove view rows. Personal view-history responses retain the timestamp but set the resource summary to null whenever the current user can no longer access that resource. Physical user/resource deletion remains a future controlled cascade, consistent with existing download-history ownership.
+
 ## Deletion and moderation rules
 
 - Users, categories, and subjects referenced by a resource use restrictive or nullable relationships so academic ownership is not silently lost.
@@ -149,6 +177,7 @@ Records one successful authorized explicit transfer initiation, including the us
 - Phase 3 never physically deletes a resource. The model's physical cascade behavior remains available only for future controlled maintenance because API deletion is safe archival.
 - Phase 4 attachment deletion physically removes the `ResourceFile` row and its private object; it never physically deletes the parent `Resource`.
 - Phase 6 attachment deletion sets matching `DownloadHistory.resource_file_id` values to null; it never removes those transfer events.
+- Phase 7 resource lifecycle changes preserve saved and view rows while current-visibility joins prevent private metadata leakage.
 - Adding or deleting an attachment resets approved/rejected resources to `pending` and clears `approved_by`, `approved_at`, and `rejection_reason`.
 - Metadata and attachment resets clear only the resource's current review summary; they never rewrite or remove `ResourceReview` audit rows.
 - A row-level lock on the pending resource serializes decisions so a concurrent stale reviewer cannot create a second decision for the same submission state.
@@ -157,7 +186,7 @@ Records one successful authorized explicit transfer initiation, including the us
 
 ## Migration workflow
 
-The current schema head is `20260818_0003`, added by `backend/migrations/versions/20260818_0003_download_history_file.py`. It follows the untouched Phase 1 and Phase 5 revisions, adds the nullable attachment foreign key and index, and uses `ON DELETE SET NULL` to retain history safely. From `backend`:
+The current schema head is `20260819_0004`, added by `backend/migrations/versions/20260819_0004_engagement_analytics.py`. It follows the untouched `0001`–`0003` revisions and creates `saved_resources` plus `resource_view_history`, their ownership/resource foreign keys, uniqueness rule, and query indexes. From `backend`:
 
 ```powershell
 python -m alembic upgrade head

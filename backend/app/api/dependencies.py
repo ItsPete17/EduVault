@@ -12,6 +12,7 @@ from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.user import User
 from app.repositories.catalog import CatalogRepository, SQLAlchemyCatalogRepository
+from app.repositories.analytics import AnalyticsRepository, SQLAlchemyAnalyticsRepository
 from app.repositories.download_history import (
     DownloadHistoryRepository,
     SQLAlchemyDownloadHistoryRepository,
@@ -22,7 +23,15 @@ from app.repositories.resource_file import (
     SQLAlchemyResourceFileRepository,
 )
 from app.repositories.review import ReviewRepository, SQLAlchemyReviewRepository
+from app.repositories.saved_resource import (
+    SavedResourceRepository,
+    SQLAlchemySavedResourceRepository,
+)
 from app.repositories.user import SQLAlchemyUserRepository, UserRepository
+from app.repositories.view_history import (
+    SQLAlchemyViewHistoryRepository,
+    ViewHistoryRepository,
+)
 from app.services.storage import LocalStorageService, StorageService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/login")
@@ -57,6 +66,24 @@ def get_download_history_repository(
     db: Annotated[Session, Depends(get_db)],
 ) -> DownloadHistoryRepository:
     return SQLAlchemyDownloadHistoryRepository(db)
+
+
+def get_saved_resource_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> SavedResourceRepository:
+    return SQLAlchemySavedResourceRepository(db)
+
+
+def get_view_history_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> ViewHistoryRepository:
+    return SQLAlchemyViewHistoryRepository(db)
+
+
+def get_analytics_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> AnalyticsRepository:
+    return SQLAlchemyAnalyticsRepository(db)
 
 
 def get_storage_service() -> StorageService:

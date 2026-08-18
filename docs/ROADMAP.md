@@ -64,10 +64,14 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 ## Phase 7 — History, analytics, and dashboard improvements
 
 - [x] Download history views (delivered in Phase 6)
-- [ ] Saved/favorite resources
+- [x] Persistent saved resources with approved-only privacy filtering
+- [x] Explicit authenticated resource-view history with duplicate suppression
+- [x] Combined personal download and recently-viewed activity UI
 - [x] Lecturer and administrator resource-status summaries (delivered in Phase 5)
-- [~] Useful resource and activity statistics (role status counts and personal download activity delivered)
+- [x] Personal, lecturer-owned, and aggregate administrator engagement analytics
 - [x] Replace dashboard mock data with resource and personal download APIs
+- [x] Route-level React code splitting and removal of the initial chunk-size warning
+- [x] Saved/view/analytics authorization, aggregation, lifecycle, and PostgreSQL tests
 
 ## Phase 8 — Testing, hardening, and final-project delivery
 

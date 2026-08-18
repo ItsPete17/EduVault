@@ -2,8 +2,15 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from app.core.enums import DownloadHistorySort, ResourceSort, ResourceStatus
+from app.core.enums import (
+    DownloadHistorySort,
+    EngagementSort,
+    ResourceSort,
+    ResourceStatus,
+    UserRole,
+)
 from app.core.exceptions import (
+    ConflictError,
     DownloadHistoryPersistenceError,
     DuplicateEmailError,
     ResourceFilePersistenceError,
@@ -13,13 +20,22 @@ from app.models.category import Category
 from app.models.download_history import DownloadHistory
 from app.models.resource import Resource
 from app.models.resource_file import ResourceFile
+from app.models.resource_view_history import ResourceViewHistory
 from app.models.resource_review import ResourceReview
+from app.models.saved_resource import SavedResource
 from app.models.subject import Subject
 from app.models.user import User
 from app.schemas.resource import ResourceListQuery
 from app.schemas.download_history import DownloadHistoryQuery
+from app.schemas.engagement import EngagementQuery
 from app.schemas.review import ReviewQueueQuery
 from app.repositories.resource import ResourceQueueEntry
+from app.repositories.analytics import (
+    PersonalMetrics,
+    RankedResource,
+    ResourceEngagementMetrics,
+)
+from app.repositories.view_history import ViewHistoryEntry
 
 
 class InMemoryUserRepository:
@@ -352,6 +368,270 @@ class InMemoryDownloadHistoryRepository:
         history.resource = self.resources.get_by_id(history.resource_id)
         history.file = self.files.files.get(history.resource_file_id)
         return history
+
+
+class InMemorySavedResourceRepository:
+    """Persistent saved-resource behavior without a database connection."""
+
+    def __init__(self, resources: InMemoryResourceRepository) -> None:
+        self.resources = resources
+        self.saved: dict[int, SavedResource] = {}
+        self.next_id = 1
+
+    def get_for_user(self, user_id: int, resource_id: int) -> SavedResource | None:
+        item = next(
+            (
+                saved
+                for saved in self.saved.values()
+                if saved.user_id == user_id and saved.resource_id == resource_id
+            ),
+            None,
+        )
+        return self._hydrate(item) if item else None
+
+    def create(self, saved: SavedResource) -> SavedResource:
+        if self.get_for_user(saved.user_id, saved.resource_id) is not None:
+            raise ConflictError("This resource is already saved.")
+        saved.id = self.next_id
+        saved.created_at = datetime.now(timezone.utc)
+        self.next_id += 1
+        self.saved[saved.id] = saved
+        return self._hydrate(saved)
+
+    def delete(self, saved: SavedResource) -> None:
+        self.saved.pop(saved.id, None)
+
+    def list_for_user(
+        self, user_id: int, query: EngagementQuery
+    ) -> tuple[list[SavedResource], int]:
+        items = [
+            item
+            for item in self.saved.values()
+            if item.user_id == user_id
+            and self.resources.get_by_id(item.resource_id).status
+            == ResourceStatus.APPROVED
+        ]
+        if query.search:
+            search = query.search.casefold()
+            items = [
+                item
+                for item in items
+                if search in self.resources.get_by_id(item.resource_id).title.casefold()
+            ]
+        items.sort(
+            key=lambda item: (item.created_at, item.id),
+            reverse=query.sort == EngagementSort.NEWEST,
+        )
+        total = len(items)
+        start = (query.page - 1) * query.size
+        return [self._hydrate(item) for item in items[start : start + query.size]], total
+
+    def saved_resource_ids(self, user_id: int, resource_ids: list[int]) -> list[int]:
+        allowed = set(resource_ids)
+        return sorted(
+            item.resource_id
+            for item in self.saved.values()
+            if item.user_id == user_id
+            and item.resource_id in allowed
+            and self.resources.get_by_id(item.resource_id).status
+            == ResourceStatus.APPROVED
+        )
+
+    def _hydrate(self, saved: SavedResource) -> SavedResource:
+        saved.user = self.resources.users.users[saved.user_id]
+        saved.resource = self.resources.get_by_id(saved.resource_id)
+        return saved
+
+
+class InMemoryViewHistoryRepository:
+    """Resource-view events with the same visibility and suppression rules."""
+
+    def __init__(self, resources: InMemoryResourceRepository) -> None:
+        self.resources = resources
+        self.views: dict[int, ResourceViewHistory] = {}
+        self.next_id = 1
+
+    def record_if_not_recent(
+        self, view: ResourceViewHistory, cutoff: datetime
+    ) -> tuple[ResourceViewHistory, bool]:
+        previous = sorted(
+            (
+                item
+                for item in self.views.values()
+                if item.user_id == view.user_id and item.resource_id == view.resource_id
+            ),
+            key=lambda item: (item.viewed_at, item.id),
+            reverse=True,
+        )
+        if previous and previous[0].viewed_at >= cutoff:
+            return previous[0], False
+        view.id = self.next_id
+        self.next_id += 1
+        self.views[view.id] = view
+        return view, True
+
+    @staticmethod
+    def _visible(resource: Resource, user: User) -> bool:
+        if resource.status == ResourceStatus.APPROVED:
+            return True
+        if user.role == UserRole.ADMIN:
+            return True
+        return user.role == UserRole.LECTURER and resource.uploader_id == user.id
+
+    def list_for_user(
+        self, user: User, query: EngagementQuery
+    ) -> tuple[list[ViewHistoryEntry], int]:
+        items = [item for item in self.views.values() if item.user_id == user.id]
+        if query.search:
+            search = query.search.casefold()
+            items = [
+                item
+                for item in items
+                if self._visible(self.resources.get_by_id(item.resource_id), user)
+                and search
+                in self.resources.get_by_id(item.resource_id).title.casefold()
+            ]
+        items.sort(
+            key=lambda item: (item.viewed_at, item.id),
+            reverse=query.sort == EngagementSort.NEWEST,
+        )
+        total = len(items)
+        start = (query.page - 1) * query.size
+        page = items[start : start + query.size]
+        result = []
+        for item in page:
+            resource = self.resources.get_by_id(item.resource_id)
+            available = self._visible(resource, user)
+            result.append(
+                ViewHistoryEntry(
+                    id=item.id,
+                    viewed_at=item.viewed_at,
+                    available=available,
+                    resource=resource if available else None,
+                )
+            )
+        return result, total
+
+
+class InMemoryAnalyticsRepository:
+    """Aggregate-only analytics test double matching PostgreSQL semantics."""
+
+    def __init__(
+        self,
+        users: InMemoryUserRepository,
+        resources: InMemoryResourceRepository,
+        saved: InMemorySavedResourceRepository,
+        views: InMemoryViewHistoryRepository,
+        downloads: InMemoryDownloadHistoryRepository,
+    ) -> None:
+        self.users = users
+        self.resources = resources
+        self.saved = saved
+        self.views = views
+        self.downloads = downloads
+
+    def personal(self, user_id: int, month_start: datetime) -> PersonalMetrics:
+        saved_count = sum(
+            item.user_id == user_id
+            and self.resources.get_by_id(item.resource_id).status
+            == ResourceStatus.APPROVED
+            for item in self.saved.saved.values()
+        )
+        downloads = [
+            item for item in self.downloads.history.values() if item.user_id == user_id
+        ]
+        views = [item for item in self.views.views.values() if item.user_id == user_id]
+        return PersonalMetrics(
+            saved_resources=saved_count,
+            total_downloads=len(downloads),
+            downloads_this_month=sum(
+                item.downloaded_at >= month_start for item in downloads
+            ),
+            total_views=len(views),
+            views_this_month=sum(item.viewed_at >= month_start for item in views),
+        )
+
+    def _event_items(
+        self,
+        items: list[DownloadHistory] | list[ResourceViewHistory],
+        uploader_id: int | None,
+    ) -> list[DownloadHistory] | list[ResourceViewHistory]:
+        if uploader_id is None:
+            return items
+        return [
+            item
+            for item in items
+            if self.resources.get_by_id(item.resource_id).uploader_id == uploader_id
+        ]
+
+    def _top(
+        self,
+        items: list[DownloadHistory] | list[ResourceViewHistory],
+        *,
+        uploader_id: int | None,
+        approved_only: bool,
+    ) -> list[RankedResource]:
+        counts: dict[int, int] = {}
+        for item in self._event_items(items, uploader_id):
+            resource = self.resources.get_by_id(item.resource_id)
+            if approved_only and resource.status != ResourceStatus.APPROVED:
+                continue
+            counts[resource.id] = counts.get(resource.id, 0) + 1
+        ranked = [
+            RankedResource(
+                id=resource_id,
+                title=self.resources.get_by_id(resource_id).title,
+                status=self.resources.get_by_id(resource_id).status,
+                count=count,
+            )
+            for resource_id, count in counts.items()
+        ]
+        return sorted(ranked, key=lambda item: (-item.count, item.title.casefold(), item.id))[:5]
+
+    def resource_engagement(
+        self,
+        month_start: datetime,
+        *,
+        uploader_id: int | None = None,
+        approved_top_only: bool = False,
+    ) -> ResourceEngagementMetrics:
+        resources = [
+            resource
+            for resource in self.resources.resources.values()
+            if uploader_id is None or resource.uploader_id == uploader_id
+        ]
+        counts = {status: 0 for status in ResourceStatus}
+        for resource in resources:
+            counts[resource.status] += 1
+        downloads = list(
+            self._event_items(list(self.downloads.history.values()), uploader_id)
+        )
+        views = list(self._event_items(list(self.views.views.values()), uploader_id))
+        return ResourceEngagementMetrics(
+            status_counts=counts,
+            total_downloads=len(downloads),
+            downloads_this_month=sum(
+                item.downloaded_at >= month_start for item in downloads
+            ),
+            total_views=len(views),
+            views_this_month=sum(item.viewed_at >= month_start for item in views),
+            top_downloaded=self._top(
+                downloads,
+                uploader_id=None,
+                approved_only=approved_top_only,
+            ),
+            top_viewed=self._top(
+                views,
+                uploader_id=None,
+                approved_only=approved_top_only,
+            ),
+        )
+
+    def account_counts(self) -> dict[UserRole, int]:
+        counts = {role: 0 for role in UserRole}
+        for user in self.users.users.values():
+            counts[user.role] += 1
+        return counts
 
 
 class InMemoryReviewRepository:

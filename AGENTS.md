@@ -22,6 +22,9 @@ EduVault is a university Digital Learning Resource Management System for student
 - Apply the same backend visibility policy to preview and download. PDF previews must remain authenticated, inline, and history-free; never place a JWT in a preview URL.
 - Record exactly one `DownloadHistory` row for each authorized explicit download after the private object is opened and before transfer begins. Repeated downloads are distinct events, and history queries must remain scoped to the current user.
 - Preserve download events when attachments are deleted by keeping the attachment link nullable; never expose stored filenames, storage keys, or internal paths in history responses.
+- Allow personal saves only for currently approved resources. Saved rows may survive lifecycle changes, but list/status responses must re-check current approval and never reveal pending, rejected, or archived metadata.
+- Record resource views only through the explicit authenticated view operation after access succeeds. Keep view history separate from downloads, self-scoped, and suppress same-user/resource duplicates for 60 seconds.
+- Keep lecturer analytics aggregate and uploader-scoped, administrator analytics aggregate by default, and student identities out of lecturer resource-performance responses. Perform counts and rankings in PostgreSQL rather than loading complete histories into application memory.
 - Keep secrets out of Git. Update `.env.example` when configuration changes.
 - Public registration must always create students; role elevation belongs to authorized backend/admin flows.
 - Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
