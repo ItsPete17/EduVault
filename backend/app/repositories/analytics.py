@@ -66,28 +66,22 @@ class SQLAlchemyAnalyticsRepository:
                 Resource.status == ResourceStatus.APPROVED,
             )
         ) or 0
-        total_downloads = self.db.scalar(
-            select(func.count(DownloadHistory.id)).where(
-                DownloadHistory.user_id == user_id
-            )
-        ) or 0
-        downloads_this_month = self.db.scalar(
-            select(func.count(DownloadHistory.id)).where(
-                DownloadHistory.user_id == user_id,
-                DownloadHistory.downloaded_at >= month_start,
-            )
-        ) or 0
-        total_views = self.db.scalar(
-            select(func.count(ResourceViewHistory.id)).where(
-                ResourceViewHistory.user_id == user_id
-            )
-        ) or 0
-        views_this_month = self.db.scalar(
-            select(func.count(ResourceViewHistory.id)).where(
-                ResourceViewHistory.user_id == user_id,
-                ResourceViewHistory.viewed_at >= month_start,
-            )
-        ) or 0
+        total_downloads, downloads_this_month = self.db.execute(
+            select(
+                func.count(DownloadHistory.id),
+                func.count(DownloadHistory.id).filter(
+                    DownloadHistory.downloaded_at >= month_start
+                ),
+            ).where(DownloadHistory.user_id == user_id)
+        ).one()
+        total_views, views_this_month = self.db.execute(
+            select(
+                func.count(ResourceViewHistory.id),
+                func.count(ResourceViewHistory.id).filter(
+                    ResourceViewHistory.viewed_at >= month_start
+                ),
+            ).where(ResourceViewHistory.user_id == user_id)
+        ).one()
         return PersonalMetrics(
             saved_resources=int(saved_resources),
             total_downloads=int(total_downloads),
@@ -142,51 +136,33 @@ class SQLAlchemyAnalyticsRepository:
             status_counts[status] = int(count)
 
         download_conditions = self._resource_conditions(uploader_id)
-        total_downloads = int(
-            self.db.scalar(
-                select(func.count(DownloadHistory.id))
-                .join(Resource, Resource.id == DownloadHistory.resource_id)
-                .where(*download_conditions)
+        total_downloads, downloads_this_month = self.db.execute(
+            select(
+                func.count(DownloadHistory.id),
+                func.count(DownloadHistory.id).filter(
+                    DownloadHistory.downloaded_at >= month_start
+                ),
             )
-            or 0
-        )
-        downloads_this_month = int(
-            self.db.scalar(
-                select(func.count(DownloadHistory.id))
-                .join(Resource, Resource.id == DownloadHistory.resource_id)
-                .where(
-                    *download_conditions,
-                    DownloadHistory.downloaded_at >= month_start,
-                )
-            )
-            or 0
-        )
+            .join(Resource, Resource.id == DownloadHistory.resource_id)
+            .where(*download_conditions)
+        ).one()
         view_conditions = self._resource_conditions(uploader_id)
-        total_views = int(
-            self.db.scalar(
-                select(func.count(ResourceViewHistory.id))
-                .join(Resource, Resource.id == ResourceViewHistory.resource_id)
-                .where(*view_conditions)
+        total_views, views_this_month = self.db.execute(
+            select(
+                func.count(ResourceViewHistory.id),
+                func.count(ResourceViewHistory.id).filter(
+                    ResourceViewHistory.viewed_at >= month_start
+                ),
             )
-            or 0
-        )
-        views_this_month = int(
-            self.db.scalar(
-                select(func.count(ResourceViewHistory.id))
-                .join(Resource, Resource.id == ResourceViewHistory.resource_id)
-                .where(
-                    *view_conditions,
-                    ResourceViewHistory.viewed_at >= month_start,
-                )
-            )
-            or 0
-        )
+            .join(Resource, Resource.id == ResourceViewHistory.resource_id)
+            .where(*view_conditions)
+        ).one()
         return ResourceEngagementMetrics(
             status_counts=status_counts,
-            total_downloads=total_downloads,
-            downloads_this_month=downloads_this_month,
-            total_views=total_views,
-            views_this_month=views_this_month,
+            total_downloads=int(total_downloads),
+            downloads_this_month=int(downloads_this_month),
+            total_views=int(total_views),
+            views_this_month=int(views_this_month),
             top_downloaded=self._top_resources(
                 DownloadHistory,
                 uploader_id=uploader_id,

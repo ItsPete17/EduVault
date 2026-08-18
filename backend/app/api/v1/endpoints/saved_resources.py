@@ -64,7 +64,7 @@ def read_saved_status(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="resource_ids must be a comma-separated list of positive integers",
         ) from exc
-    if not parsed or any(value <= 0 for value in parsed) or len(set(parsed)) > 100:
+    if not parsed or any(value <= 0 for value in parsed) or len(parsed) > 100:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="resource_ids must contain 1 to 100 positive integers",

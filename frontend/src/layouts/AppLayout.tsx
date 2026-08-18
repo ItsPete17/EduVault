@@ -1,5 +1,4 @@
 import {
-  Bell,
   Bookmark,
   ClipboardCheck,
   Files,
@@ -13,7 +12,7 @@ import {
   SquarePlus,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { BrandLogo } from '@/components/brand-logo'
@@ -150,6 +149,7 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
 
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const mobilePanelRef = useRef<HTMLElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
@@ -160,6 +160,8 @@ export function AppLayout() {
       ? { title: 'Activity History', description: 'Review your personal views and file transfers.' }
     : location.pathname === '/saved-resources'
       ? { title: 'Saved Resources', description: 'Return to your approved learning collection.' }
+    : location.pathname === '/access-denied'
+      ? { title: 'Access Denied', description: 'This area is restricted to another role.' }
     : location.pathname === '/my-resources'
       ? { title: 'My Resources', description: 'Manage your learning-resource metadata.' }
       : location.pathname === '/resources/new'
@@ -182,14 +184,47 @@ export function AppLayout() {
     navigate('/login', { replace: true })
   }
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const panel = mobilePanelRef.current
+    const focusable = panel
+      ? Array.from(panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+      : []
+    focusable[0]?.focus()
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMobileOpen(false)
+        return
+      }
+      if (event.key !== 'Tab' || focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.getElementById('mobile-menu-button')?.focus()
+    }
+  }, [mobileOpen])
+
   return (
     <div className="min-h-screen bg-background">
+      <a href="#main-content" className="fixed left-3 top-3 z-[80] -translate-y-20 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-lg transition focus:translate-y-0">Skip to main content</a>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] lg:block"><SidebarContent user={user} onLogout={handleLogout} /></aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <button className="absolute inset-0 bg-black/55" onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
-          <aside className="relative h-full w-[280px] shadow-2xl">
+          <div className="absolute inset-0 bg-black/55" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+          <aside ref={mobilePanelRef} role="dialog" aria-modal="true" aria-label="Mobile navigation" className="relative h-full w-[min(280px,calc(100vw-40px))] shadow-2xl">
             <button type="button" onClick={() => setMobileOpen(false)} className="absolute right-3 top-4 z-10 grid size-9 place-items-center rounded-lg text-sidebar-foreground hover:bg-white/10" aria-label="Close menu">
               <X className="size-5" aria-hidden="true" />
             </button>
@@ -200,7 +235,7 @@ export function AppLayout() {
 
       <div className="lg:pl-[248px]">
         <header className="sticky top-0 z-30 flex h-[72px] items-center border-b border-border bg-background/92 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-          <Button variant="ghost" size="icon" className="mr-2 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
+          <Button id="mobile-menu-button" variant="ghost" size="icon" className="mr-2 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <Menu aria-hidden="true" />
           </Button>
           <div>
@@ -210,14 +245,8 @@ export function AppLayout() {
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <Link to="/library" className="mr-1 hidden h-10 w-56 items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm text-muted-foreground shadow-sm transition hover:border-primary/40 xl:flex">
               <Search className="size-4" aria-hidden="true" /> Search resources
-              <span className="ml-auto rounded border border-border bg-muted px-1.5 py-0.5 text-[10px]">⌘ K</span>
             </Link>
             <ThemeToggle />
-            {user && (
-              <Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications will be added later">
-                <Bell aria-hidden="true" />
-              </Button>
-            )}
             {user ? (
               <span className="ml-1 grid size-9 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground lg:hidden">{initials(user.fullName)}</span>
             ) : (
@@ -226,7 +255,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1440px] p-4 sm:p-6 lg:p-8"><Outlet /></main>
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] p-4 sm:p-6 lg:p-8"><Outlet /></main>
       </div>
     </div>
   )

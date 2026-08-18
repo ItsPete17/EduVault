@@ -332,6 +332,22 @@ def test_batch_saved_status_is_self_scoped(context: EngagementContext) -> None:
     assert response.json()["resource_ids"] == [context.approved.id]
 
 
+def test_batch_saved_status_rejects_more_than_one_hundred_entries(
+    context: EngagementContext,
+) -> None:
+    response = api_request(
+        "GET",
+        "/api/v1/saved-resources/status",
+        params={"resource_ids": ",".join([str(context.approved.id)] * 101)},
+        headers=auth(context.student),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "resource_ids must contain 1 to 100 positive integers"
+    )
+
+
 def test_anonymous_detail_visit_creates_no_view(context: EngagementContext) -> None:
     assert api_request("GET", f"/api/v1/resources/{context.approved.id}").status_code == 200
     assert context.views.views == {}

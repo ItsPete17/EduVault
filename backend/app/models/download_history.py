@@ -25,7 +25,7 @@ class DownloadHistory(Base):
         ForeignKey("resource_files.id", ondelete="SET NULL"), index=True
     )
     downloaded_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )
 
     user: Mapped["User"] = relationship(back_populates="download_history")

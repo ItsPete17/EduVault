@@ -1,7 +1,8 @@
 from collections.abc import Callable
+import logging
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt.exceptions import InvalidTokenError
 from sqlalchemy.orm import Session
@@ -38,6 +39,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/lo
 optional_oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{settings.api_v1_prefix}/auth/login", auto_error=False
 )
+logger = logging.getLogger(__name__)
 
 
 def get_user_repository(db: Annotated[Session, Depends(get_db)]) -> UserRepository:
@@ -99,27 +101,41 @@ def authentication_error() -> HTTPException:
 
 
 def get_current_user(
+    request: Request,
     token: Annotated[str, Depends(oauth2_scheme)],
     users: Annotated[UserRepository, Depends(get_user_repository)],
 ) -> User:
     try:
         user_id, _ = decode_access_token(token)
     except InvalidTokenError as exc:
+        logger.warning(
+            "Authentication rejected an invalid or expired token",
+            extra={"event": "authentication_rejected", "path": request.url.path},
+        )
         raise authentication_error() from exc
 
     user = users.get_by_id(user_id)
     if user is None or not user.is_active:
+        logger.warning(
+            "Authentication rejected an unavailable or inactive account",
+            extra={
+                "event": "authentication_rejected",
+                "path": request.url.path,
+                "user_id": user_id,
+            },
+        )
         raise authentication_error()
     return user
 
 
 def get_optional_current_user(
+    request: Request,
     token: Annotated[str | None, Depends(optional_oauth2_scheme)],
     users: Annotated[UserRepository, Depends(get_user_repository)],
 ) -> User | None:
     if token is None:
         return None
-    return get_current_user(token=token, users=users)
+    return get_current_user(request=request, token=token, users=users)
 
 
 def require_roles(*allowed_roles: UserRole) -> Callable[..., User]:
@@ -127,6 +143,10 @@ def require_roles(*allowed_roles: UserRole) -> Callable[..., User]:
 
     def role_checker(current_user: Annotated[User, Depends(get_current_user)]) -> User:
         if current_user.role not in allowed:
+            logger.warning(
+                "Role authorization rejected an action",
+                extra={"event": "role_rejected", "user_id": current_user.id},
+            )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to perform this action",

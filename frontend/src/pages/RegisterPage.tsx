@@ -66,7 +66,7 @@ export function RegisterPage() {
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Join as a student and start organizing your university resources.</p>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+        <form className="space-y-4" onSubmit={handleSubmit} noValidate aria-describedby={error ? 'register-error' : undefined}>
           <div>
             <label htmlFor="full-name" className="mb-2 block text-sm font-semibold text-foreground">Full name</label>
             <Input id="full-name" autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Taylor Morgan" maxLength={120} required />
@@ -90,7 +90,7 @@ export function RegisterPage() {
             <Input id="confirm-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat your password" required />
           </div>
 
-          {error && <p className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-3 text-sm text-danger" role="alert">{error}</p>}
+          {error && <p id="register-error" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-3 text-sm text-danger" role="alert">{error}</p>}
 
           <Button type="submit" size="lg" className="w-full" disabled={submitting}>
             {submitting && <LoaderCircle className="animate-spin" aria-hidden="true" />}
@@ -106,4 +106,3 @@ export function RegisterPage() {
     </AuthPageLayout>
   )
 }
-

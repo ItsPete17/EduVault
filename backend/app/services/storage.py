@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+import os
 from pathlib import Path
 from typing import BinaryIO
 from uuid import uuid4
@@ -47,6 +48,10 @@ class StorageService(ABC):
     def delete(self, storage_key: str) -> None:
         """Delete a stored file if it exists."""
 
+    def is_ready(self) -> bool:
+        """Return whether the configured storage backend is currently usable."""
+        return True
+
 
 class LocalStorageService(StorageService):
     def __init__(self, base_path: Path) -> None:
@@ -54,6 +59,11 @@ class LocalStorageService(StorageService):
 
     def ensure_storage_directory(self) -> None:
         self.base_path.mkdir(parents=True, exist_ok=True)
+
+    def is_ready(self) -> bool:
+        return self.base_path.is_dir() and os.access(
+            self.base_path, os.R_OK | os.W_OK
+        )
 
     def _safe_path(self, storage_key: str) -> Path:
         candidate = (self.base_path / storage_key).resolve()

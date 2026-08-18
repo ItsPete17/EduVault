@@ -1,8 +1,8 @@
 # EduVault
 
-EduVault is a university Digital Learning Resource Management System. Phase 7 adds persistent saved resources, authenticated view history, personal and role-scoped engagement analytics, real dashboards, and route-level frontend code splitting while preserving every earlier privacy and review boundary.
+EduVault is a university Digital Learning Resource Management System. The completed Phase 8 release candidate combines the Phase 1–7 learning-resource workflow with request-abuse protection, structured logging, correlation IDs, security headers, readiness checks, safer runtime configuration, final accessibility/responsive polish, and comprehensive regression guidance.
 
-Video streaming, notifications, comments, ratings, messaging, and recommendations remain intentionally reserved for later phases.
+The project intentionally remains a focused modular monolith. Video streaming, notifications, comments, ratings, messaging, recommendations, cloud storage, and antivirus integration are outside the current scope.
 
 ## Technology stack
 
@@ -13,7 +13,7 @@ Video streaming, notifications, comments, ratings, messaging, and recommendation
 | Database | PostgreSQL with Psycopg 3 |
 | Storage | Private local backend directory behind a replaceable storage service |
 
-## Implemented features — Phases 1–7
+## Implemented features — Phases 1–8
 
 - Responsive landing, dashboard, library, login, registration, resource detail, lecturer, and admin catalog routes
 - Light, dark, and system themes with the existing EduVault visual identity
@@ -41,12 +41,17 @@ Video streaming, notifications, comments, ratings, messaging, and recommendation
 - Permanent resource review history for administrators and owning lecturers across edit/resubmission cycles
 - Real role dashboards for student saved/download/view summaries, lecturer-owned engagement, and aggregate administrator operations
 - Route-level React lazy loading with dedicated page chunks and a substantially smaller initial entry bundle
+- Dependency-free, process-local sliding-window limits for login, registration, and attachment upload, configured through environment variables
+- Safe `X-Request-ID` correlation, structured JSON application logs, controlled unexpected-error responses, and low-risk browser security headers
+- Separate liveness and database/private-storage readiness endpoints
+- Production-aware startup configuration validation for secrets, PostgreSQL, CORS, storage, token lifetime, upload size, rate limits, and log level
+- React error boundary, explicit access-denied experience, keyboard-trapped mobile navigation, skip link, reduced-motion support, and improved form-error associations
 - Administrator catalog management UI with accessible inline editing and deletion confirmation
 - Nested API summaries for category, subject, and uploader data without exposing password hashes
 - Idempotent catalog seed command and safe interactive administrator/lecturer bootstrap commands
-- 216 isolated backend tests plus five optional marked PostgreSQL integration tests (no SQLite substitute)
+- 229 isolated backend tests plus five optional marked PostgreSQL integration tests (no SQLite substitute)
 
-Phase 1 mock resources remain only in `frontend/src/data` as design reference. No production page imports them.
+Production pages contain no mock resource or analytics data. Test fixtures remain isolated under `backend/tests`.
 
 ## Project structure
 
@@ -54,7 +59,6 @@ Phase 1 mock resources remain only in `frontend/src/data` as design reference. N
 EduVault/
 ├── frontend/src/
 │   ├── components/        # Product components and UI primitives
-│   ├── data/              # Isolated legacy design-reference mocks
 │   ├── features/auth/     # Session state, route guards, and auth API
 │   ├── hooks/             # Health and debounce hooks
 │   ├── layouts/           # Responsive role-aware app shell
@@ -65,6 +69,7 @@ EduVault/
 │   ├── api/               # Versioned FastAPI endpoints and dependencies
 │   ├── core/              # Configuration, enums, security, and exceptions
 │   ├── db/                # SQLAlchemy metadata and PostgreSQL session
+│   ├── middleware/        # Request IDs, safe 500 responses, and security headers
 │   ├── models/            # Phase 1 SQLAlchemy entities
 │   ├── repositories/      # PostgreSQL data-access layer
 │   ├── schemas/           # Validated request and response models
@@ -111,9 +116,17 @@ DATABASE_URL=postgresql+psycopg://eduvault:your-password@localhost:5432/eduvault
 SECRET_KEY=replace-with-a-long-random-value
 STORAGE_PATH=storage
 MAX_UPLOAD_SIZE_MB=100
+RATE_LIMIT_ENABLED=true
+AUTH_RATE_LIMIT_REQUESTS=10
+AUTH_RATE_LIMIT_WINDOW_SECONDS=60
+UPLOAD_RATE_LIMIT_REQUESTS=30
+UPLOAD_RATE_LIMIT_WINDOW_SECONDS=60
+LOG_LEVEL=INFO
 ```
 
 `STORAGE_PATH` is resolved by the backend process and is never published as a static directory. `MAX_UPLOAD_SIZE_MB` accepts a positive whole number and defaults to `100` for development.
+
+`APP_ENV` accepts `development`, `test`, `staging`, or `production`. Staging/production refuse obvious placeholder or short secrets. `CORS_ORIGINS` must be a JSON array of explicit HTTP(S) origins; wildcard origins are rejected because credentialed CORS is enabled. The rate limiter is intentionally in-process for this single-instance university project and resets on process restart.
 
 Generate a development secret with `python -c "import secrets; print(secrets.token_hex(32))"`. Apply the schema and seed the required catalog:
 
@@ -166,6 +179,8 @@ The frontend defaults to `http://127.0.0.1:8000/api/v1`. Change `VITE_API_BASE_U
 | `http://127.0.0.1:5173/admin/reviews/:id` | Administrator review detail and decision |
 | `http://127.0.0.1:5173/admin/catalog` | Administrator category/subject management |
 | `http://127.0.0.1:8000/docs` | OpenAPI/Swagger documentation |
+| `http://127.0.0.1:8000/api/v1/health` | Process liveness |
+| `http://127.0.0.1:8000/api/v1/ready` | PostgreSQL and private-storage readiness |
 
 ## Development-only review helper
 
@@ -182,8 +197,10 @@ The command refuses to run unless `APP_ENV=development`, requires an active admi
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m compileall -q app tests
+.\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m alembic current
-.\.venv\Scripts\python.exe -m alembic upgrade head --sql
+.\.venv\Scripts\python.exe -m alembic check
 ```
 
 ```powershell
@@ -192,7 +209,7 @@ npm run lint
 npm run build
 ```
 
-Phase 7 uses `React.lazy` and `Suspense` at route boundaries. The Phase 6 baseline placed `545.80 kB` in one initial JavaScript entry and triggered Vite's 500 kB warning. The Phase 7 build reduces the shared entry to approximately `372.45 kB`, creates separate page/feature chunks, and no longer emits that warning without changing the threshold.
+Phase 7 introduced `React.lazy` and `Suspense` at route boundaries. The Phase 6 baseline placed `545.80 kB` in one initial JavaScript entry and triggered Vite's 500 kB warning. The Phase 8 build keeps the shared entry near `375 kB`, creates separate page/feature chunks, and emits no chunk-size warning without changing the threshold.
 
 The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL catalog, attachment, review, download-history, and engagement-analytics lifecycle tests, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
 
@@ -218,6 +235,55 @@ The test fails closed if `TEST_DATABASE_URL` matches `DATABASE_URL`, is not Post
 11. Confirm lecturer analytics contain only owned aggregate resource engagement and administrator analytics contain global aggregates without individual student identities.
 
 Uploads are not publicly mounted, and API responses omit stored filenames and internal storage paths. Files are validated for format consistency, but malware and antivirus scanning are outside the current student-project scope.
+
+## Security and deployment configuration
+
+- Passwords use Argon2; JWTs use HS256 with required identity, role, and expiration claims. Public registration always creates students.
+- Backend dependencies and services enforce role, ownership, approved-only public visibility, private-file authorization, self-scoped history, and aggregate-only analytics.
+- `X-Request-ID` accepts a safe client value or generates a new ID. It is returned on responses and included in application logs without logging JWTs, passwords, database credentials, or file contents.
+- Responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a restrictive `Permissions-Policy`. Authenticated responses also use `Cache-Control: no-store`.
+- A backend CSP was deliberately omitted: EduVault serves its React application separately, while FastAPI's development documentation loads assets that a generic API-wide CSP could break. Blob PDF preview remains authenticated and compatible.
+- Login, registration, and upload limits are per process and direct client address. This is appropriate for the supported single-instance deployment; a future multi-instance deployment would require a shared limiter.
+- Set `APP_ENV=production`, a unique `SECRET_KEY` of at least 32 characters, an explicit production `DATABASE_URL`, production frontend origins in `CORS_ORIGINS`, and a durable private `STORAGE_PATH` before release.
+- Serve the React production build and FastAPI behind HTTPS at the deployment proxy. Keep PostgreSQL and private storage inaccessible from the public web server.
+
+No startup path creates demo users, passwords, resources, or approvals. Catalog seeding and role bootstrap remain explicit CLI operations.
+
+## Backup and restore
+
+A complete EduVault backup always has two synchronized parts:
+
+1. the PostgreSQL database, including `ResourceFile` metadata;
+2. the configured private `STORAGE_PATH`, containing the physical uploaded files.
+
+Database backup alone does **not** contain uploaded file bytes. Pause uploads or stop the backend briefly while taking both copies so metadata and storage remain synchronized.
+
+Create a custom-format database backup from PowerShell. PostgreSQL will prompt for credentials when required:
+
+```powershell
+New-Item -ItemType Directory -Force -Path 'C:\EduVaultBackups'
+pg_dump --format=custom --file 'C:\EduVaultBackups\eduvault.backup' --dbname 'postgresql://eduvault@localhost:5432/eduvault'
+Copy-Item -LiteralPath 'C:\EduVault\backend\storage' -Destination 'C:\EduVaultBackups\storage' -Recurse
+```
+
+Restore into a **separate empty database** first; never overwrite the active developer database as an automated test:
+
+```powershell
+createdb --owner eduvault eduvault_restore
+pg_restore --clean --if-exists --no-owner --dbname 'postgresql://eduvault@localhost:5432/eduvault_restore' 'C:\EduVaultBackups\eduvault.backup'
+Copy-Item -LiteralPath 'C:\EduVaultBackups\storage' -Destination 'D:\EduVaultRestore\storage' -Recurse
+```
+
+Point a separate validation environment at `eduvault_restore` and `D:\EduVaultRestore\storage`, apply no destructive commands to the active database, then verify `/api/v1/ready`, representative resource metadata, previews, and downloads. Preserve timestamps and access permissions when using another backup tool.
+
+## Current limitations
+
+- Files use local private storage rather than S3-compatible object storage.
+- File signatures and containers are validated, but no antivirus or malware-scanning service is integrated.
+- Inline preview is PDF-only. DOC, DOCX, PPT, PPTX, ZIP, and MP4 remain authorized downloads.
+- MP4 streaming, document conversion, email/push notifications, comments, ratings, messaging, recommendations, social login, and password recovery are not implemented.
+- Rate limiting and JSON application logging are process-local; distributed infrastructure is intentionally outside this project's scope.
+- Browser-based final regression remains a manual release step using [docs/FINAL_TEST_CHECKLIST.md](docs/FINAL_TEST_CHECKLIST.md).
 
 ## Troubleshooting
 

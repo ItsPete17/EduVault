@@ -65,7 +65,7 @@ def test_duplicate_registration_is_rejected(users: InMemoryUserRepository) -> No
     response = register_student(email="TAYLOR.MORGAN@example.edu")
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "An account with this email already exists"
+    assert response.json()["detail"] == "Unable to create an account with these details"
 
 
 def test_password_is_stored_as_argon2_hash(users: InMemoryUserRepository) -> None:
@@ -95,7 +95,7 @@ def test_login_with_incorrect_password_fails(users: InMemoryUserRepository) -> N
     response = login(password="DefinitelyWrong123!")
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Incorrect email or password"
+    assert response.json()["detail"] == "Invalid email or password."
 
 
 def test_current_user_without_token_fails(users: InMemoryUserRepository) -> None:
@@ -174,4 +174,3 @@ def test_role_authorization_helper_rejects_unauthorized_user() -> None:
 
     assert exception.value.status_code == 403
     assert admin_only(current_user=admin) is admin
-

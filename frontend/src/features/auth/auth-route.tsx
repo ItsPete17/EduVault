@@ -41,9 +41,12 @@ export function GuestRoute() {
 
 export function RoleRoute({ allowedRoles }: { allowedRoles: UserRole[] }) {
   const { status, user } = useAuth()
+  const location = useLocation()
 
   if (status === 'checking') return <AuthenticationLoader />
   if (status === 'anonymous' || !user) return <Navigate to="/login" replace />
-  if (!allowedRoles.includes(user.role)) return <Navigate to="/dashboard" replace />
+  if (!allowedRoles.includes(user.role)) {
+    return <Navigate to="/access-denied" replace state={{ from: location.pathname }} />
+  }
   return <Outlet />
 }

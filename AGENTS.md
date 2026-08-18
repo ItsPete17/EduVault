@@ -26,6 +26,10 @@ EduVault is a university Digital Learning Resource Management System for student
 - Record resource views only through the explicit authenticated view operation after access succeeds. Keep view history separate from downloads, self-scoped, and suppress same-user/resource duplicates for 60 seconds.
 - Keep lecturer analytics aggregate and uploader-scoped, administrator analytics aggregate by default, and student identities out of lecturer resource-performance responses. Perform counts and rankings in PostgreSQL rather than loading complete histories into application memory.
 - Keep secrets out of Git. Update `.env.example` when configuration changes.
+- Keep production configuration validation strict while preserving convenient development defaults. CORS must use explicit origins when credentials are enabled.
+- Preserve the dependency-free process-local login, registration, and upload limiter unless deployment architecture changes; document that it resets on restart and does not coordinate multiple instances.
+- Return `X-Request-ID` and safe security headers, correlate application logs without recording passwords/JWTs/credentials/private contents, and never expose unexpected exception text to clients.
+- Keep `/health` as dependency-free liveness and `/ready` as a non-destructive PostgreSQL/private-storage check that reveals no credentials or internal paths.
 - Public registration must always create students; role elevation belongs to authorized backend/admin flows.
 - Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
 - Hash passwords with the shared Argon2 security helper and never expose password hashes or complete tokens.

@@ -117,8 +117,8 @@ class ResourcePage(BaseModel):
 
 class ResourceListQuery(BaseModel):
     search: str | None = Field(default=None, max_length=200)
-    category_id: int | None = None
-    subject_id: int | None = None
+    category_id: int | None = Field(default=None, gt=0)
+    subject_id: int | None = Field(default=None, gt=0)
     status: ResourceStatus | None = None
     page: int = Field(default=1, ge=1)
     size: int = Field(default=12, ge=1, le=100)

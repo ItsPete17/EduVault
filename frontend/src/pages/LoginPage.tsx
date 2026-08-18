@@ -75,13 +75,13 @@ export function LoginPage() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'login-error' : undefined}
               required
             />
           </div>
           <div>
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2">
               <label htmlFor="password" className="text-sm font-semibold text-foreground">Password</label>
-              <span className="text-xs font-medium text-muted-foreground" title="Password recovery is planned for a later phase">Forgot password?</span>
             </div>
             <div className="relative">
               <Input
@@ -93,6 +93,7 @@ export function LoginPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'login-error' : undefined}
                 required
               />
               <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={showPassword ? 'Hide password' : 'Show password'}>
@@ -104,7 +105,7 @@ export function LoginPage() {
             <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} className="size-4 rounded border-input accent-primary" /> Remember me on this device
           </label>
 
-          {error && <p className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-3 text-sm text-danger" role="alert">{error}</p>}
+          {error && <p id="login-error" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-3 text-sm text-danger" role="alert">{error}</p>}
 
           <Button type="submit" size="lg" className="w-full" disabled={submitting}>
             {submitting && <LoaderCircle className="animate-spin" aria-hidden="true" />}
@@ -119,4 +120,3 @@ export function LoginPage() {
     </AuthPageLayout>
   )
 }
-

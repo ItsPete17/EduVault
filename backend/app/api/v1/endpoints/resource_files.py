@@ -16,6 +16,7 @@ from app.api.dependencies import (
 )
 from app.core.config import settings
 from app.core.enums import UserRole
+from app.core.rate_limit import enforce_upload_rate_limit
 from app.models.resource_file import ResourceFile
 from app.models.user import User
 from app.repositories.download_history import DownloadHistoryRepository
@@ -98,6 +99,7 @@ def upload_resource_file(
     files: Annotated[ResourceFileRepository, Depends(get_resource_file_repository)],
     storage: Annotated[StorageService, Depends(get_storage_service)],
     current_user: Annotated[User, Depends(attachment_manager)],
+    _: Annotated[None, Depends(enforce_upload_rate_limit)],
 ) -> ResourceFile:
     return get_service(resources, files, storage).upload(
         current_user,

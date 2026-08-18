@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import logging
 
 from app.core.enums import ResourceStatus, ReviewDecision, UserRole
 from app.core.exceptions import (
@@ -24,6 +25,7 @@ from app.schemas.review import (
 
 
 MIN_REJECTION_REASON_LENGTH = 10
+logger = logging.getLogger(__name__)
 
 
 class ReviewService:
@@ -92,7 +94,17 @@ class ReviewService:
             reason=reason,
         )
         try:
-            return self.reviews.save_decision(resource, review)
+            saved_review = self.reviews.save_decision(resource, review)
+            logger.info(
+                "Administrator recorded a resource review decision",
+                extra={
+                    "event": "resource_reviewed",
+                    "user_id": reviewer.id,
+                    "resource_id": resource.id,
+                    "decision": request.decision.value,
+                },
+            )
+            return saved_review
         except ReviewPersistenceError:
             (
                 resource.status,

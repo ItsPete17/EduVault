@@ -1,0 +1,369 @@
+# EduVault Final Manual Test Checklist
+
+Use this checklist against a dedicated development or release-candidate environment. Record the tester, date, browser, commit/branch reference, API URL, frontend URL, and database name before starting. Never run destructive tests against a production or irreplaceable database.
+
+**Tester:**  
+**Date:**  
+**Branch/build:**  
+**Browser/device:**  
+**Frontend URL:**  
+**API URL:**  
+**Dedicated database:**  
+
+## 1. Fresh setup
+
+- [ ] **SET-01 — Install from a clean checkout**
+  - **Precondition:** Supported Node.js, Python, npm, and PostgreSQL are installed; no application `.env` files exist.
+  - **Steps:** Create the Python environment; install backend requirements and frontend packages; copy both app-specific `.env.example` files; enter non-secret development values.
+  - **Expected:** Installation completes without replacing the required stack or creating users/resources automatically.
+  - **Notes:**
+- [ ] **SET-02 — Validate configuration failures**
+  - **Precondition:** A disposable environment file is available.
+  - **Steps:** In turn try a wildcard CORS origin, non-PostgreSQL URL, dedicated storage path of `.`, and `APP_ENV=production` with the placeholder secret.
+  - **Expected:** Backend startup fails with a concise configuration error; no credential or database URL is printed.
+  - **Notes:**
+
+## 2. Database and migrations
+
+- [ ] **DB-01 — Migrate an empty database**
+  - **Precondition:** Empty dedicated PostgreSQL database.
+  - **Steps:** Point `DATABASE_URL` to it; run `python -m alembic upgrade head`, `python -m alembic current`, and `python -m alembic check`.
+  - **Expected:** Revisions `0001` through `0005` apply; current revision is `20260819_0005`; no schema drift is reported.
+  - **Notes:**
+- [ ] **DB-02 — Verify migration round trip**
+  - **Precondition:** Disposable migrated database with no required data.
+  - **Steps:** Downgrade from `0005` to `0004`; upgrade to head again.
+  - **Expected:** Hardening indexes are removed and recreated without modifying older migration files.
+  - **Notes:**
+
+## 3. Authentication
+
+- [ ] **AUTH-01 — Public student registration**
+  - **Precondition:** Unique email address.
+  - **Steps:** Register through the UI; attempt a direct request containing `role: admin`.
+  - **Expected:** Normal registration creates an active student; user-controlled role input is rejected.
+  - **Notes:**
+- [ ] **AUTH-02 — Login and token lifecycle**
+  - **Precondition:** Active student account.
+  - **Steps:** Sign in correctly; call `/auth/me`; retry with wrong password, malformed token, expired token, and after clearing browser storage.
+  - **Expected:** Correct login succeeds; failures consistently conceal whether email or password was wrong; protected pages return to login.
+  - **Notes:**
+- [ ] **AUTH-03 — Authentication rate limit**
+  - **Precondition:** Low temporary auth limit in a disposable environment.
+  - **Steps:** Submit repeated failed logins from one client within the configured window.
+  - **Expected:** Requests beyond the limit return `429`, safe detail, `Retry-After`, and `X-Request-ID`; normal access resumes after the window/restart.
+  - **Notes:**
+
+## 4. Student role
+
+- [ ] **STU-01 — Student navigation and restrictions**
+  - **Precondition:** Signed in as student.
+  - **Steps:** Open Dashboard, Library, Saved Resources, and Activity History; directly navigate to lecturer/admin routes.
+  - **Expected:** Personal routes work; restricted UI shows Access Denied; matching backend mutations remain `403`/`401` protected.
+  - **Notes:**
+- [ ] **STU-02 — Student cannot mutate catalog/resources**
+  - **Precondition:** Student token and known resource IDs.
+  - **Steps:** Attempt category creation, resource creation/edit/archive, upload/delete, and review requests through the API.
+  - **Expected:** Every privileged action is rejected and persisted data remains unchanged.
+  - **Notes:**
+
+## 5. Lecturer role
+
+- [ ] **LEC-01 — Lecturer-owned workspace**
+  - **Precondition:** Two lecturer accounts with separate resources.
+  - **Steps:** As lecturer A, list/edit/archive/upload for owned content; try the same IDs owned by lecturer B.
+  - **Expected:** Owned operations work; cross-lecturer operations are forbidden or concealed without metadata leakage.
+  - **Notes:**
+- [ ] **LEC-02 — Lecturer review feedback**
+  - **Precondition:** Lecturer owns a rejected resource.
+  - **Steps:** Open Resource Details and review history; edit metadata and resubmit.
+  - **Expected:** Current rejection reason and immutable timeline are visible only to owner/admin; edit returns resource to pending.
+  - **Notes:**
+
+## 6. Admin role
+
+- [ ] **ADM-01 — Administrator tools**
+  - **Precondition:** Active administrator.
+  - **Steps:** Open Dashboard, Review Queue, Review Detail, and Catalog Management; manage any non-archived resource attachment.
+  - **Expected:** Admin tools work and Review Queue remains operationally prominent.
+  - **Notes:**
+- [ ] **ADM-02 — No public admin registration**
+  - **Precondition:** Anonymous browser/API client.
+  - **Steps:** Inspect OpenAPI and registration UI; attempt role elevation in registration payload.
+  - **Expected:** No public role-management route exists; payload is rejected and no privileged account is created.
+  - **Notes:**
+
+## 7. Catalog
+
+- [ ] **CAT-01 — Category lifecycle**
+  - **Precondition:** Admin account.
+  - **Steps:** Create, edit, and delete an unused category; create a case-insensitive duplicate; try deleting a referenced category.
+  - **Expected:** Normal changes persist; duplicates and referenced deletion return controlled conflicts.
+  - **Notes:**
+- [ ] **CAT-02 — Subject lifecycle and seed**
+  - **Precondition:** Admin account and migrated database.
+  - **Steps:** Run `seed_catalog` twice; create/edit/delete an unused subject; try duplicate code and referenced deletion.
+  - **Expected:** Seed is idempotent; code normalization and conflicts are consistent.
+  - **Notes:**
+
+## 8. Resource creation and editing
+
+- [ ] **RES-01 — Create metadata**
+  - **Precondition:** Lecturer and seeded catalog.
+  - **Steps:** Create resource with normalized title/description and valid classification; try missing/invalid/overlength input.
+  - **Expected:** Valid resource starts pending with server-derived uploader/review state; invalid input is explained safely.
+  - **Notes:**
+- [ ] **RES-02 — Material edit lifecycle**
+  - **Precondition:** Approved resource.
+  - **Steps:** Edit title or classification as owner.
+  - **Expected:** Status returns to pending; current approval fields clear; earlier review row remains.
+  - **Notes:**
+- [ ] **RES-03 — Archival**
+  - **Precondition:** Owned active resource.
+  - **Steps:** Archive through the UI; try editing/uploading/restoring as lecturer afterward.
+  - **Expected:** API performs archival rather than physical deletion; lecturer cannot mutate/restore archived content.
+  - **Notes:**
+
+## 9. File upload
+
+- [ ] **FILE-01 — Supported private upload**
+  - **Precondition:** Lecturer-owned non-archived resource.
+  - **Steps:** Upload valid PDF, DOC/DOCX, PPT/PPTX, ZIP, and MP4 examples; monitor progress.
+  - **Expected:** Files persist under generated private names; API exposes original display metadata only.
+  - **Notes:**
+- [ ] **FILE-02 — Upload validation and abuse limit**
+  - **Precondition:** Disposable resource and configured limits.
+  - **Steps:** Try oversized, renamed/spoofed, unsupported, path-like, empty/invalid files, then exceed the temporary upload rate limit.
+  - **Expected:** Safe `413`, `422`, or `429` responses; staging is cleaned; no dangling metadata or path escape occurs.
+  - **Notes:**
+- [ ] **FILE-03 — Attachment deletion recovery**
+  - **Precondition:** Attached reviewed resource.
+  - **Steps:** Delete an attachment; simulate/observe only in automated tests a persistence failure during deletion.
+  - **Expected:** Successful deletion removes row/object and returns reviewed resource to pending; failed commit restores the quarantined object.
+  - **Notes:**
+
+## 10. Review, rejection, and resubmission
+
+- [ ] **REV-01 — Approval**
+  - **Precondition:** Pending resource with at least one attachment.
+  - **Steps:** Approve as admin; attempt approval without an attachment and a stale second decision.
+  - **Expected:** Valid approval publishes once; missing attachment and stale decision return conflicts; exactly one immutable row is added.
+  - **Notes:**
+- [ ] **REV-02 — Rejection and correction**
+  - **Precondition:** Pending resource.
+  - **Steps:** Reject with fewer than 10 characters, then meaningful feedback; edit as lecturer; re-approve as admin.
+  - **Expected:** Short reason is rejected; valid reason persists; correction returns pending; re-approval publishes; full timeline remains.
+  - **Notes:**
+
+## 11. Public Library
+
+- [ ] **LIB-01 — Approved-only privacy**
+  - **Precondition:** Approved, pending, rejected, and archived resources exist.
+  - **Steps:** Browse Library and request each detail anonymously.
+  - **Expected:** Only approved resources/list metadata are public; private states use a non-revealing 404-style response.
+  - **Notes:**
+- [ ] **LIB-02 — Empty/error states**
+  - **Precondition:** Filters with no results; optionally stop backend.
+  - **Steps:** Apply impossible filter; retry with API unavailable.
+  - **Expected:** Polished empty/error state appears without fake resources or statistics.
+  - **Notes:**
+
+## 12. Search, filter, pagination, and sorting
+
+- [ ] **SRCH-01 — Resource query controls**
+  - **Precondition:** More than one page of approved resources across categories/subjects.
+  - **Steps:** Search title/description; combine category/subject; exercise all allowlisted sorts and page controls.
+  - **Expected:** Server-filtered results and counts are consistent; URL query state remains usable.
+  - **Notes:**
+- [ ] **SRCH-02 — Invalid query protection**
+  - **Precondition:** API client.
+  - **Steps:** Send page `0`, size `0`/`101`, invalid sort/status, negative IDs, and overlength search.
+  - **Expected:** Controlled `422` responses; no raw parser/database error appears.
+  - **Notes:**
+
+## 13. PDF preview
+
+- [ ] **PDF-01 — Authenticated inline preview**
+  - **Precondition:** Approved resource with genuine PDF and student account.
+  - **Steps:** Preview from Resource Details; inspect address/network requests.
+  - **Expected:** PDF appears in responsive dialog via temporary Blob URL; JWT is not in URL; response is inline PDF with `nosniff`.
+  - **Notes:**
+- [ ] **PDF-02 — Preview privacy**
+  - **Precondition:** Pending PDF owned by lecturer A.
+  - **Steps:** Try anonymous, student, unrelated lecturer, owner, and admin preview.
+  - **Expected:** Only owner/admin can preview private submission; failures create neither view nor download history.
+  - **Notes:**
+
+## 14. Downloads
+
+- [ ] **DLD-01 — Authorized explicit download**
+  - **Precondition:** Signed-in student and approved attachment.
+  - **Steps:** Download twice; verify filename/content; try mismatched resource/file IDs.
+  - **Expected:** Both transfers succeed and create separate events; ID mismatch is concealed and records nothing.
+  - **Notes:**
+- [ ] **DLD-02 — Private download authorization**
+  - **Precondition:** Pending attachment.
+  - **Steps:** Attempt as student, unrelated lecturer, owner, and admin.
+  - **Expected:** Student/unrelated lecturer fail; owner/admin succeed under existing rules.
+  - **Notes:**
+
+## 15. Download history
+
+- [ ] **DH-01 — Self-scoped history**
+  - **Precondition:** Two users with download events.
+  - **Steps:** Open Activity History Downloads; search, sort, paginate; try a `user_id` query for the other user.
+  - **Expected:** Each user sees only their events; query cannot change scope; storage names/paths never appear.
+  - **Notes:**
+- [ ] **DH-02 — Retained event after deletion/archive**
+  - **Precondition:** Existing download event.
+  - **Steps:** Delete attachment and archive resource; reopen history.
+  - **Expected:** Event remains; deleted file metadata is safely unavailable; history does not restore access.
+  - **Notes:**
+
+## 16. View history
+
+- [ ] **VH-01 — Explicit view and suppression**
+  - **Precondition:** Signed-in user and approved resource.
+  - **Steps:** Open Resource Details twice within 60 seconds, then revisit later.
+  - **Expected:** First visit records one view; retry/rerender is suppressed; later revisit records another.
+  - **Notes:**
+- [ ] **VH-02 — Self scope and current visibility**
+  - **Precondition:** Two users with views; one viewed resource later becomes pending.
+  - **Steps:** Browse/search/sort each history and inspect inaccessible row.
+  - **Expected:** Histories are self-only; old timestamp remains but private resource summary/link is absent.
+  - **Notes:**
+
+## 17. Saved Resources
+
+- [ ] **SAVE-01 — Save/remove and duplicate handling**
+  - **Precondition:** Signed-in user and approved resource.
+  - **Steps:** Save from Resource Details; repeat; open Saved Resources; search/sort/paginate; remove.
+  - **Expected:** One persistent row exists; duplicate returns controlled conflict; collection updates without an HTTP N+1 pattern.
+  - **Notes:**
+- [ ] **SAVE-02 — Privacy across moderation**
+  - **Precondition:** Student saved an approved lecturer resource.
+  - **Steps:** Lecturer edits it to pending; inspect saved list/status; admin re-approves.
+  - **Expected:** Relationship remains but no private metadata is returned while pending; item reappears after approval.
+  - **Notes:**
+
+## 18. Student dashboard
+
+- [ ] **SDB-01 — Real personal metrics**
+  - **Precondition:** Student has known save, view, and download events.
+  - **Steps:** Open dashboard and compare counts/recent lists to APIs; create another event and refresh.
+  - **Expected:** Saved/download/view/month metrics and recent activity are real, self-scoped, and updated without mock data.
+  - **Notes:**
+
+## 19. Lecturer analytics
+
+- [ ] **LAN-01 — Owned aggregate engagement**
+  - **Precondition:** Two lecturers with independently viewed/downloaded resources.
+  - **Steps:** Open each lecturer dashboard and `/analytics/lecturer`.
+  - **Expected:** Status counts, totals, monthly counts, and rankings cover only the current lecturer's resources.
+  - **Notes:**
+- [ ] **LAN-02 — No student surveillance**
+  - **Precondition:** Known student activity on lecturer resource.
+  - **Steps:** Inspect UI, response JSON, and OpenAPI schema.
+  - **Expected:** No student names, emails, IDs, tokens, or individual event rows are exposed.
+  - **Notes:**
+
+## 20. Admin analytics
+
+- [ ] **AAN-01 — Global aggregate metrics**
+  - **Precondition:** Mixed users/resources/events.
+  - **Steps:** Open admin dashboard and `/analytics/admin`; compare counts to seeded events.
+  - **Expected:** Global resource/account/download/view aggregates are accurate; top lists contain approved resources only.
+  - **Notes:**
+- [ ] **AAN-02 — Review operations preserved**
+  - **Precondition:** Pending queue is non-empty.
+  - **Steps:** Use dashboard shortcut and complete a decision.
+  - **Expected:** Analytics complement rather than replace Review Queue; decision updates operational counts.
+  - **Notes:**
+
+## 21. Access-control and security attempts
+
+- [ ] **SEC-01 — File and metadata leakage audit**
+  - **Precondition:** API client and several roles.
+  - **Steps:** Inspect public/private resource, file, saved, history, analytics, and error responses.
+  - **Expected:** No hashes, stored filenames, storage keys/paths, complete tokens, database errors, traceback, or private identities leak.
+  - **Notes:**
+- [ ] **SEC-02 — Request IDs and headers**
+  - **Precondition:** Running API.
+  - **Steps:** Call success, validation, auth, 404, 429, and safe simulated 500 paths with valid/invalid `X-Request-ID` values.
+  - **Expected:** Safe IDs are preserved, unsafe IDs replaced, response ID correlates with logs, and security headers are present.
+  - **Notes:**
+- [ ] **SEC-03 — Health/readiness and CORS**
+  - **Precondition:** Allowed and disallowed frontend origins.
+  - **Steps:** Call `/health` and `/ready`; stop PostgreSQL; test CORS preflight from both origins.
+  - **Expected:** Health stays `200`; readiness becomes safe `503`; only configured origins receive credentialed CORS permission.
+  - **Notes:**
+
+## 22. Mobile and responsive
+
+- [ ] **MOB-01 — Core pages at mobile/tablet widths**
+  - **Precondition:** Browser responsive mode at 320, 375, 768, and 1024 CSS pixels.
+  - **Steps:** Check Landing, auth, dashboards, Library, details, forms, lecturer/admin pages, Saved, and Activity.
+  - **Expected:** No horizontal page overflow, clipped controls, unreadable cards, or unusable action groups.
+  - **Notes:**
+- [ ] **MOB-02 — Mobile navigation and dialogs**
+  - **Precondition:** Keyboard and touch input.
+  - **Steps:** Open mobile navigation and PDF/review/confirmation dialogs; tab, Shift+Tab, Escape, close, and reopen.
+  - **Expected:** Focus enters, remains trapped, restores to trigger, and Escape closes; PDF viewport remains usable.
+  - **Notes:**
+
+## 23. Light, dark, and system theme
+
+- [ ] **THEME-01 — Theme persistence and contrast**
+  - **Precondition:** Browser supports system color preference.
+  - **Steps:** Switch light/dark/system across public, auth, dashboard, forms, dialogs, errors, and status badges; reload.
+  - **Expected:** Choice persists, system responds to OS changes, focus remains visible, and status is not conveyed by color alone.
+  - **Notes:**
+- [ ] **THEME-02 — Reduced motion**
+  - **Precondition:** OS/browser reduced-motion setting enabled.
+  - **Steps:** Navigate between routes and observe loaders/transitions.
+  - **Expected:** Motion durations are minimized without hiding loading/status information.
+  - **Notes:**
+
+## 24. Restart and persistence
+
+- [ ] **PERSIST-01 — Restart application services**
+  - **Precondition:** Created users, resources, files, reviews, saves, views, and downloads.
+  - **Steps:** Stop/restart frontend and backend; leave PostgreSQL/storage intact; sign in and revisit data.
+  - **Expected:** Durable records and physical files remain; in-process rate counters reset as documented.
+  - **Notes:**
+- [ ] **PERSIST-02 — Backup validation**
+  - **Precondition:** Synchronized database and storage backup.
+  - **Steps:** Restore into separate database/storage paths and start a separate validation instance.
+  - **Expected:** Readiness succeeds; representative preview/download and metadata relationships work; active developer data is untouched.
+  - **Notes:**
+
+## 25. Production build
+
+- [ ] **BUILD-01 — Backend release validation**
+  - **Precondition:** Dependencies installed and dedicated PostgreSQL test URL configured.
+  - **Steps:** Run normal/full PostgreSQL pytest, compileall, pip check, Alembic upgrade/check/round-trip, startup, OpenAPI, health, readiness, and lifecycle smoke.
+  - **Expected:** All checks pass without using the development database destructively.
+  - **Notes:**
+- [ ] **BUILD-02 — Frontend release validation**
+  - **Precondition:** Frontend dependencies installed.
+  - **Steps:** Run `npm run lint` and `npm run build`; inspect generated chunks; serve the build and follow the browser smoke sections above.
+  - **Expected:** Build succeeds, routes remain lazy, initial entry stays below 500 kB, and Vite emits no chunk-size warning.
+  - **Notes:**
+
+## Bug report template
+
+Copy this block for every failed test:
+
+```text
+Bug ID:
+Test ID:
+Role:
+Page/API:
+Environment/browser:
+Steps to reproduce:
+Expected:
+Actual:
+Screenshot/log request ID:
+Severity:
+Notes:
+```

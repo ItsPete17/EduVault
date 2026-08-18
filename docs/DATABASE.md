@@ -170,6 +170,18 @@ Stores an authenticated successful Resource Detail view independently from `Down
 
 Archival is a status transition and does not remove view rows. Personal view-history responses retain the timestamp but set the resource summary to null whenever the current user can no longer access that resource. Physical user/resource deletion remains a future controlled cascade, consistent with existing download-history ownership.
 
+## Query and index review
+
+Phase 8 reviewed actual list, review, history, and analytics query shapes rather than adding broad speculative indexes. Existing indexes already cover unique email lookup, category/subject references, resource ownership/status/filter columns, resource-file lookup, immutable review timelines, user download history, saved-resource uniqueness/order, view suppression, and user/resource view ordering.
+
+Revision `20260819_0005` adds only three measured query-path indexes:
+
+- `resources(status, updated_at)` for the pending review queue's status filter and latest-submission ordering;
+- `resources(uploader_id, created_at)` for lecturer-owned listings and common ownership/recency access;
+- `download_history(downloaded_at)` for UTC month-boundary aggregate scans.
+
+Analytics continues to use SQL `COUNT`, filtered aggregates, `GROUP BY`, and limited top-five queries. Phase 8 combines total/month counts for each event table into a single conditional-aggregate query, reducing repeated round trips without introducing a cache or loading histories into Python. PostgreSQL may still choose another plan for very small tables, which is expected.
+
 ## Deletion and moderation rules
 
 - Users, categories, and subjects referenced by a resource use restrictive or nullable relationships so academic ownership is not silently lost.
@@ -186,10 +198,12 @@ Archival is a status transition and does not remove view rows. Personal view-his
 
 ## Migration workflow
 
-The current schema head is `20260819_0004`, added by `backend/migrations/versions/20260819_0004_engagement_analytics.py`. It follows the untouched `0001`–`0003` revisions and creates `saved_resources` plus `resource_view_history`, their ownership/resource foreign keys, uniqueness rule, and query indexes. From `backend`:
+The current schema head is `20260819_0005`. Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revisions `0001`–`0004` remain untouched. From `backend`:
 
 ```powershell
 python -m alembic upgrade head
+python -m alembic current
+python -m alembic check
 ```
 
 PostgreSQL is the required database. SQLite is not used as a silent development substitute.

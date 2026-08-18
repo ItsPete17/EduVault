@@ -18,7 +18,7 @@ type TokenResponse = {
 }
 
 export class AuthenticationError extends Error {
-  readonly code: 'invalid_credentials' | 'duplicate_email' | 'validation' | 'unavailable'
+  readonly code: 'invalid_credentials' | 'duplicate_email' | 'validation' | 'rate_limited' | 'unavailable'
 
   constructor(message: string, code: AuthenticationError['code']) {
     super(message)
@@ -40,10 +40,13 @@ function mapUser(user: ApiUser): AuthUser {
 function toAuthenticationError(error: unknown, fallback: string): AuthenticationError {
   if (axios.isAxiosError(error)) {
     if (error.response?.status === 401) {
-      return new AuthenticationError('Incorrect email or password.', 'invalid_credentials')
+      return new AuthenticationError('Invalid email or password.', 'invalid_credentials')
     }
     if (error.response?.status === 409) {
-      return new AuthenticationError('An account with this email already exists.', 'duplicate_email')
+      return new AuthenticationError('Unable to create an account with these details.', 'duplicate_email')
+    }
+    if (error.response?.status === 429) {
+      return new AuthenticationError('Too many attempts. Please wait a moment and try again.', 'rate_limited')
     }
     if (error.response?.status === 422) {
       return new AuthenticationError('Please check the information you entered.', 'validation')

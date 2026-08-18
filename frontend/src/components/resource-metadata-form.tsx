@@ -140,8 +140,8 @@ export function ResourceMetadataForm({
         )}
         <section className="rounded-xl border border-primary/15 bg-primary-soft p-5 text-primary">
           <span className="grid size-10 place-items-center rounded-lg bg-card/70"><FileClock className="size-5" aria-hidden="true" /></span>
-          <h3 className="mt-4 text-sm font-semibold">Metadata only in Phase 3</h3>
-          <p className="mt-2 text-xs leading-5 opacity-80">Save the catalog record now. Secure file attachments and downloads arrive in Phase 4.</p>
+          <h3 className="mt-4 text-sm font-semibold">Review-ready workflow</h3>
+          <p className="mt-2 text-xs leading-5 opacity-80">Save the resource metadata, then manage its private attachments from Resource Details before submitting it for approval.</p>
         </section>
       </aside>
     </form>

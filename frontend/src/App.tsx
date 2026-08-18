@@ -6,6 +6,7 @@ import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-rout
 import { AppLayout } from '@/layouts/AppLayout'
 
 const AdminCatalogPage = lazy(() => import('@/pages/AdminCatalogPage').then((module) => ({ default: module.AdminCatalogPage })))
+const AccessDeniedPage = lazy(() => import('@/pages/AccessDeniedPage').then((module) => ({ default: module.AccessDeniedPage })))
 const AdminReviewDetailPage = lazy(() => import('@/pages/AdminReviewDetailPage').then((module) => ({ default: module.AdminReviewDetailPage })))
 const AdminReviewQueuePage = lazy(() => import('@/pages/AdminReviewQueuePage').then((module) => ({ default: module.AdminReviewQueuePage })))
 const CreateResourcePage = lazy(() => import('@/pages/CreateResourcePage').then((module) => ({ default: module.CreateResourcePage })))
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/resources/:resourceId" element={<ResourceDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/access-denied" element={<AccessDeniedPage />} />
           <Route path="/download-history" element={<DownloadHistoryPage />} />
           <Route path="/saved-resources" element={<SavedResourcesPage />} />
           <Route element={<RoleRoute allowedRoles={['lecturer']} />}>

@@ -16,6 +16,8 @@ The backend reloads the active user from PostgreSQL for every protected request 
 - Authenticated users with an insufficient role return `403`.
 - Public registration always writes `student`; extra fields such as `role` are rejected.
 
+Every normal HTTP response includes `X-Request-ID`. A caller-provided ID is retained only when it contains 1–64 safe ASCII letters, numbers, dots, underscores, or hyphens; otherwise the API generates a UUID-style value. Application logs use the same ID for correlation. Browser-facing responses also include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a restrictive `Permissions-Policy`. Requests carrying bearer credentials receive `Cache-Control: no-store` responses.
+
 ## Common errors
 
 Expected failures use a short `{"detail": "..."}` response. Typical codes are:
@@ -26,9 +28,10 @@ Expected failures use a short `{"detail": "..."}` response. Typical codes are:
 - `409 Conflict` — duplicate catalog data, referenced catalog deletion, or invalid lifecycle action
 - `413 Content Too Large` — streamed attachment exceeds `MAX_UPLOAD_SIZE_MB`
 - `422 Unprocessable Entity` — request/body/query validation failed
+- `429 Too Many Requests` — configured login, registration, or upload limit exceeded; includes `Retry-After`
 - `500 Internal Server Error` — a storage, attachment-metadata, or atomic review operation could not complete safely
 
-SQLAlchemy exceptions, password hashes, tokens, and internal object graphs are never returned.
+SQLAlchemy exceptions, password hashes, tokens, filesystem paths, and internal object graphs are never returned. Unexpected failures use `{"detail": "An unexpected server error occurred.", "request_id": "..."}` so a user can report the matching server log without receiving exception text.
 
 ## Health and authentication
 
@@ -36,9 +39,13 @@ SQLAlchemy exceptions, password hashes, tokens, and internal object graphs are n
 
 Public process health check. It does not require a database connection.
 
+### `GET /api/v1/ready`
+
+Public non-destructive readiness check. It performs `SELECT 1` against PostgreSQL and verifies that the configured private-storage backend is ready. It returns `200` with `status: ready` when both checks pass, or `503` with `status: not_ready` and only `ok`/`unavailable` component states. It never returns credentials or storage paths.
+
 ### `POST /api/v1/auth/register`
 
-Creates an active student. Request fields: `full_name`, `email`, and `password`. Email is normalized to lowercase. Response is the public user summary.
+Creates an active student. Request fields: `full_name`, `email`, and `password`. Email is normalized to lowercase. Response is the public user summary. Duplicate registration uses a generic conflict message rather than confirming that a specific account exists.
 
 ### `POST /api/v1/auth/login`
 
@@ -48,7 +55,9 @@ OAuth2 form request (`application/x-www-form-urlencoded`):
 username=student%40university.edu&password=secret
 ```
 
-Returns `access_token`, `token_type`, and `expires_in`.
+Returns `access_token`, `token_type`, and `expires_in`. Missing accounts, inactive accounts, and wrong passwords all return `Invalid email or password.` without distinguishing the cause.
+
+Login and registration use independent process-local sliding-window buckets per direct client address. Defaults are 10 requests per 60 seconds and are configurable through `AUTH_RATE_LIMIT_REQUESTS` and `AUTH_RATE_LIMIT_WINDOW_SECONDS`. `RATE_LIMIT_ENABLED=false` is intended only for controlled local/test situations. The limiter resets on restart and does not claim multi-instance coordination.
 
 ### `GET /api/v1/auth/me`
 
@@ -293,6 +302,8 @@ The backend enforces ownership from the authenticated database user; changing th
 
 Adding a file to `pending` keeps it pending. Adding to `approved` or `rejected` returns it to `pending` and clears `approved_by`, `approved_at`, and `rejection_reason`. Archived resources return `409`.
 
+Uploads also use a configurable process-local limit (`UPLOAD_RATE_LIMIT_REQUESTS`, `UPLOAD_RATE_LIMIT_WINDOW_SECONDS`; defaults 30 per 60 seconds per direct client address). Ordinary library, history, saved-resource, and analytics reads are not rate limited.
+
 ### `GET /api/v1/resources/{resource_id}/files`
 
 Returns attachment metadata in upload order.
@@ -477,7 +488,3 @@ python -m app.scripts.create_lecturer --full-name "Taylor Lecturer" --email "lec
 ```
 
 The development-only approval helper described in the README is environment-guarded, requires an administrator, and delegates to the same atomic review service. The UI and HTTP review route are the standard workflow.
-
-## Planned endpoint groups — not implemented
-
-- `/users` — later authorized user/role administration

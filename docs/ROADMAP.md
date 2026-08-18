@@ -75,9 +75,14 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 ## Phase 8 — Testing, hardening, and final-project delivery
 
-- [ ] Expanded unit, integration, and end-to-end tests
-- [ ] Authorization, upload, CORS, and dependency security review
-- [ ] Accessibility and responsive QA
-- [ ] Performance and database-index review
-- [ ] Deployment configuration and backup plan
-- [ ] Final report, diagrams, presentation, and demonstration script
+- [x] Meaningful hardening regression coverage plus complete PostgreSQL lifecycle tests
+- [x] Authentication, authorization, private-file, saved/history, analytics, CORS, configuration, and dependency security review
+- [x] Process-local authentication/upload rate protection with controlled `429` responses
+- [x] Structured application logging, safe request correlation IDs, security headers, and controlled unexpected-error responses
+- [x] Process health and PostgreSQL/private-storage readiness endpoints
+- [x] Accessibility, form-state, access-denied, error-boundary, mobile-navigation, responsive, and reduced-motion polish
+- [x] Query and database-index review with a new additive hardening migration
+- [x] Production environment guidance plus synchronized PostgreSQL/private-storage backup and restore plan
+- [x] Final API/database/project documentation and complete manual regression checklist
+
+Phase 8 is the final planned implementation phase. Presentation/report artifacts can now be created from the tested release candidate without expanding product scope.

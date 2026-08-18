@@ -20,7 +20,11 @@ if TYPE_CHECKING:
 
 class Resource(TimestampMixin, Base):
     __tablename__ = "resources"
-    __table_args__ = (Index("ix_resources_status_created_at", "status", "created_at"),)
+    __table_args__ = (
+        Index("ix_resources_status_created_at", "status", "created_at"),
+        Index("ix_resources_status_updated_at", "status", "updated_at"),
+        Index("ix_resources_uploader_created_at", "uploader_id", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(220), index=True)
