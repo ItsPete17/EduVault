@@ -60,3 +60,18 @@ export type ResourceInput = {
   categoryId: number
   subjectId: number
 }
+
+export type ResourceFile = {
+  id: number
+  originalFilename: string
+  mimeType: string
+  extension: string
+  fileSize: number
+  createdAt: string
+}
+
+export type ResourceFilePolicy = {
+  allowedExtensions: string[]
+  maxUploadSizeBytes: number
+  maxUploadSizeMb: number
+}

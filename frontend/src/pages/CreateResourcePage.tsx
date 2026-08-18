@@ -19,7 +19,7 @@ export function CreateResourcePage() {
       const resource = await createResource(input)
       navigate(`/resources/${resource.id}`, {
         replace: true,
-        state: { message: 'Resource metadata created and submitted for review.' },
+        state: { message: 'Resource metadata created. Add learning materials below to complete the submission.' },
       })
     } catch (requestError) {
       setError((requestError as Error).message)

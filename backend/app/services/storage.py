@@ -1,14 +1,47 @@
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
+from uuid import uuid4
+
+from app.core.exceptions import FileTooLargeError, StorageOperationError
+
+
+CHUNK_SIZE = 1024 * 1024
+
+
+@dataclass(frozen=True)
+class StagedFile:
+    storage_key: str
+    size: int
 
 
 class StorageService(ABC):
     """Small boundary that lets local storage be replaced without changing API code."""
 
     @abstractmethod
-    def save(self, file_data: BinaryIO, stored_filename: str) -> str:
-        """Persist a file and return its private storage key."""
+    def stage(self, file_data: BinaryIO, max_bytes: int) -> StagedFile:
+        """Stream an upload into temporary private storage while enforcing a size limit."""
+
+    @abstractmethod
+    def open(self, storage_key: str) -> BinaryIO:
+        """Open a private object for streaming reads."""
+
+    @abstractmethod
+    def promote(self, staged_key: str, destination_key: str) -> None:
+        """Move a validated staged object into its permanent private location."""
+
+    @abstractmethod
+    def quarantine(self, storage_key: str) -> str | None:
+        """Move an object aside before a destructive database transaction."""
+
+    @abstractmethod
+    def restore(self, quarantined_key: str, destination_key: str) -> None:
+        """Restore a quarantined object after a failed database transaction."""
+
+    @abstractmethod
+    def exists(self, storage_key: str) -> bool:
+        """Return whether a private object currently exists."""
 
     @abstractmethod
     def delete(self, storage_key: str) -> None:
@@ -24,20 +57,76 @@ class LocalStorageService(StorageService):
 
     def _safe_path(self, storage_key: str) -> Path:
         candidate = (self.base_path / storage_key).resolve()
-        if self.base_path not in candidate.parents:
+        if candidate == self.base_path or self.base_path not in candidate.parents:
             raise ValueError("Invalid storage key")
         return candidate
 
-    def save(self, file_data: BinaryIO, stored_filename: str) -> str:
+    def stage(self, file_data: BinaryIO, max_bytes: int) -> StagedFile:
         self.ensure_storage_directory()
-        destination = self._safe_path(stored_filename)
-        with destination.open("wb") as output:
-            while chunk := file_data.read(1024 * 1024):
-                output.write(chunk)
-        return stored_filename
+        storage_key = f".staging/{uuid4().hex}.upload"
+        destination = self._safe_path(storage_key)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        size = 0
+        try:
+            with destination.open("xb") as output:
+                while chunk := file_data.read(CHUNK_SIZE):
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise FileTooLargeError
+                    output.write(chunk)
+        except FileTooLargeError:
+            destination.unlink(missing_ok=True)
+            raise
+        except Exception as exc:
+            destination.unlink(missing_ok=True)
+            raise StorageOperationError("The upload could not be written to private storage") from exc
+        return StagedFile(storage_key=storage_key, size=size)
+
+    def open(self, storage_key: str) -> BinaryIO:
+        try:
+            return self._safe_path(storage_key).open("rb")
+        except FileNotFoundError:
+            raise
+        except OSError as exc:
+            raise StorageOperationError("The attachment could not be opened") from exc
+
+    def promote(self, staged_key: str, destination_key: str) -> None:
+        source = self._safe_path(staged_key)
+        destination = self._safe_path(destination_key)
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            source.replace(destination)
+        except OSError as exc:
+            raise StorageOperationError("The upload could not be finalized") from exc
+
+    def quarantine(self, storage_key: str) -> str | None:
+        source = self._safe_path(storage_key)
+        if not source.exists():
+            return None
+        quarantined_key = f".trash/{uuid4().hex}.deleted"
+        destination = self._safe_path(quarantined_key)
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            source.replace(destination)
+        except OSError as exc:
+            raise StorageOperationError("The attachment could not be prepared for deletion") from exc
+        return quarantined_key
+
+    def restore(self, quarantined_key: str, destination_key: str) -> None:
+        source = self._safe_path(quarantined_key)
+        destination = self._safe_path(destination_key)
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            source.replace(destination)
+        except OSError as exc:
+            raise StorageOperationError("The attachment could not be restored after a failed deletion") from exc
+
+    def exists(self, storage_key: str) -> bool:
+        return self._safe_path(storage_key).is_file()
 
     def delete(self, storage_key: str) -> None:
         path = self._safe_path(storage_key)
-        if path.exists():
-            path.unlink()
-
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            raise StorageOperationError("The private file could not be removed") from exc

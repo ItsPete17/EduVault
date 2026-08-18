@@ -12,3 +12,19 @@ class ConflictError(Exception):
 
 class ForbiddenError(Exception):
     """Raised when an authenticated user cannot act on an entity."""
+
+
+class FileValidationError(Exception):
+    """Raised when an uploaded file violates the attachment policy."""
+
+
+class FileTooLargeError(FileValidationError):
+    """Raised after a streamed upload crosses the configured byte limit."""
+
+
+class StorageOperationError(Exception):
+    """Raised when private storage cannot complete an operation safely."""
+
+
+class ResourceFilePersistenceError(Exception):
+    """Raised when attachment metadata cannot be committed atomically."""

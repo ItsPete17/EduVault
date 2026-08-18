@@ -13,7 +13,12 @@ from app.db.session import get_db
 from app.models.user import User
 from app.repositories.catalog import CatalogRepository, SQLAlchemyCatalogRepository
 from app.repositories.resource import ResourceRepository, SQLAlchemyResourceRepository
+from app.repositories.resource_file import (
+    ResourceFileRepository,
+    SQLAlchemyResourceFileRepository,
+)
 from app.repositories.user import SQLAlchemyUserRepository, UserRepository
+from app.services.storage import LocalStorageService, StorageService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/login")
 optional_oauth2_scheme = OAuth2PasswordBearer(
@@ -31,6 +36,16 @@ def get_catalog_repository(db: Annotated[Session, Depends(get_db)]) -> CatalogRe
 
 def get_resource_repository(db: Annotated[Session, Depends(get_db)]) -> ResourceRepository:
     return SQLAlchemyResourceRepository(db)
+
+
+def get_resource_file_repository(
+    db: Annotated[Session, Depends(get_db)],
+) -> ResourceFileRepository:
+    return SQLAlchemyResourceFileRepository(db)
+
+
+def get_storage_service() -> StorageService:
+    return LocalStorageService(settings.storage_path)
 
 
 def authentication_error() -> HTTPException:

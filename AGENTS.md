@@ -18,12 +18,14 @@ EduVault is a university Digital Learning Resource Management System for student
 - Keep reusable UI in `frontend/src/components`; keep feature mock data separate from API services.
 - Keep FastAPI routers, schemas, services, repositories, and models in their existing modules. Do not grow `main.py` into a feature module.
 - Preserve the private storage boundary; never expose all uploads as a public static folder.
+- Generate stored attachment names server-side, keep storage paths out of API schemas, and stream large file operations instead of buffering complete uploads or downloads.
 - Keep secrets out of Git. Update `.env.example` when configuration changes.
 - Public registration must always create students; role elevation belongs to authorized backend/admin flows.
 - Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
 - Hash passwords with the shared Argon2 security helper and never expose password hashes or complete tokens.
 - Keep public resource queries approved-only in the backend; never rely on frontend filtering for catalog privacy.
 - Derive resource uploader and review state server-side. Lecturer inputs must never control ownership, approval metadata, or status.
+- Treat attachment additions and deletions as material changes that return approved/rejected resources to pending and clear prior review metadata.
 - Treat API resource deletion as archival. Do not physically delete learning resources or restore archived lecturer content without a documented lifecycle change.
 - Keep Phase 3 metadata independent from `ResourceFile`; do not invent file attributes before the secure file workflow exists.
 - Add dependencies only when they have a clear purpose.

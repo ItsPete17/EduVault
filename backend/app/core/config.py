@@ -17,6 +17,7 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
     storage_path: Path = Path("storage")
+    max_upload_size_mb: int = Field(default=100, ge=1, le=1024)
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -30,6 +31,10 @@ class Settings(BaseSettings):
         if self.app_env.casefold() not in {"development", "test"} and len(self.secret_key) < 32:
             raise ValueError("SECRET_KEY must contain at least 32 characters outside development")
         return self
+
+    @property
+    def max_upload_size_bytes(self) -> int:
+        return self.max_upload_size_mb * 1024 * 1024
 
 
 @lru_cache

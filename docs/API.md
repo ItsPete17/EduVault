@@ -24,7 +24,9 @@ Expected failures use a short `{"detail": "..."}` response. Typical codes are:
 - `403 Forbidden` — the authenticated role or owner is not allowed
 - `404 Not Found` — the entity does not exist or a private resource is not visible to this viewer
 - `409 Conflict` — duplicate catalog data, referenced catalog deletion, or invalid lifecycle action
+- `413 Content Too Large` — streamed attachment exceeds `MAX_UPLOAD_SIZE_MB`
 - `422 Unprocessable Entity` — request/body/query validation failed
+- `500 Internal Server Error` — a storage or attachment-metadata operation could not complete safely
 
 SQLAlchemy exceptions, password hashes, tokens, and internal object graphs are never returned.
 
@@ -103,7 +105,7 @@ Codes are trimmed, uppercased, and validated against an allowlisted letter/numbe
 
 ## Resource metadata
 
-No endpoint in Phase 3 accepts or invents files. `Resource` metadata remains separate from the existing `ResourceFile` model.
+`Resource` metadata remains separate from `ResourceFile` attachments. Metadata must exist before files can be uploaded to its ID.
 
 ### `GET /api/v1/resources`
 
@@ -198,6 +200,89 @@ Lifecycle behavior:
 
 Lecturer owner or admin. Returns `204` and sets `status=archived`; it does not physically delete the row. Archived resources never appear in the public list.
 
+## Resource attachments
+
+Physical files live under the configured private `STORAGE_PATH` and are never mounted as static content. Every stored object uses a generated UUID filename under a resource-specific prefix. API responses expose only the original display filename, canonical MIME type, extension, raw byte size, and creation timestamp—not the stored filename or private storage key.
+
+Supported extensions are `pdf`, `doc`, `docx`, `ppt`, `pptx`, `zip`, and `mp4`. The backend checks the final extension, declared MIME type where useful, and the actual signature/container structure. OOXML files must contain their expected Word or PowerPoint structure; ZIP files must be structurally readable; MP4 files must contain an `ftyp` box. Renaming an unrelated file is rejected.
+
+The upload limit comes from `MAX_UPLOAD_SIZE_MB` and defaults to `100`. Uploads are copied in 1 MiB chunks into private staging while their size is counted. Validation failures, oversized uploads, failed promotion, and failed database commits clean their temporary or newly stored files. Antivirus/malware scanning is outside the current project scope.
+
+### `GET /api/v1/resources/file-policy`
+
+Public policy response used by the frontend upload guidance:
+
+```json
+{
+  "allowed_extensions": ["pdf", "doc", "docx", "ppt", "pptx", "zip", "mp4"],
+  "max_upload_size_bytes": 104857600,
+  "max_upload_size_mb": 100
+}
+```
+
+### `POST /api/v1/resources/{resource_id}/files`
+
+Accepts one multipart field named `file`. Repeat the request to add multiple attachments.
+
+| Caller | Access |
+| --- | --- |
+| Student | Forbidden |
+| Lecturer | Own non-archived resources only |
+| Admin | Any non-archived resource |
+
+The backend enforces ownership from the authenticated database user; changing the route ID cannot attach a file to another lecturer's resource. A successful response is `201`:
+
+```json
+{
+  "id": 14,
+  "original_filename": "normalization-guide.pdf",
+  "mime_type": "application/pdf",
+  "extension": "pdf",
+  "file_size": 760214,
+  "created_at": "2026-08-18T14:10:00Z"
+}
+```
+
+Adding a file to `pending` keeps it pending. Adding to `approved` or `rejected` returns it to `pending` and clears `approved_by`, `approved_at`, and `rejection_reason`. Archived resources return `409`.
+
+### `GET /api/v1/resources/{resource_id}/files`
+
+Returns attachment metadata in upload order.
+
+| Resource state | Visibility |
+| --- | --- |
+| Approved | Public, including anonymous visitors |
+| Pending/rejected | Owner lecturer and admin |
+| Archived | Owner lecturer and admin |
+
+Private resources return `404` to unrelated callers. Internal storage data is never part of this response.
+
+### `GET /api/v1/resources/{resource_id}/files/{file_id}/download`
+
+Authentication is always required. The server streams the private object directly with a safe `Content-Disposition` based on the original filename, `Content-Length`, and `X-Content-Type-Options: nosniff`; it never redirects to a public filesystem URL.
+
+| Caller | Access |
+| --- | --- |
+| Anonymous | `401`; approved attachment metadata may still be listed |
+| Student | Approved resources only |
+| Lecturer | Approved resources plus own pending/rejected resources |
+| Admin | Administratively visible resources, including archived records |
+
+Both `file_id` and `resource_id` must match the same row. Mismatches return `404`, preventing cross-resource IDOR. A database row whose physical object is missing returns the controlled `Attachment file is unavailable.` error and logs its internal details server-side. Phase 4 does not create `DownloadHistory` rows.
+
+### `DELETE /api/v1/resources/{resource_id}/files/{file_id}`
+
+Lecturer owners and admins may delete attachments from non-archived resources; students cannot. The service moves the object to private quarantine before committing removal of the `ResourceFile` row. A failed database commit restores the original object; a successful commit removes the quarantined copy. Deletion follows the same pending/review-reset behavior as upload and returns `204`.
+
+Typical controlled attachment errors include:
+
+- `File type is not supported.`
+- `File exceeds the 100 MB upload limit.` (the number follows configuration)
+- `The uploaded content does not match its file type.`
+- `You do not have permission to attach files to this resource.`
+- `This resource is archived and cannot be modified.`
+- `Attachment not found.`
+
 ## Development commands
 
 From `backend` with the virtual environment active:
@@ -212,7 +297,6 @@ Before Phase 5, a local demo can mark one resource approved through the developm
 
 ## Planned endpoint groups — not implemented
 
-- `/resources/{id}/files` — Phase 4 controlled upload/file retrieval
 - `/reviews` — Phase 5 approval, rejection, and review queue
-- `/downloads` — Phase 6 authorized downloads/history
+- `/downloads` — later download-history queries and records
 - `/users` — later authorized user/role administration

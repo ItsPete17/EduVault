@@ -4,14 +4,15 @@ import {
   BookOpenText,
   CalendarDays,
   Edit3,
-  FileClock,
   FolderOpen,
   GraduationCap,
+  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
+import { AttachmentManager } from '@/components/attachment-manager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -93,7 +94,8 @@ export function ResourceDetailPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <article className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-8">
+        <div className="space-y-6">
+          <article className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
             <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><BookOpenText className="size-6" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
@@ -131,7 +133,15 @@ export function ResourceDetailPage() {
               <div><p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Created</p><p className="mt-1 text-sm font-semibold text-card-foreground">{formatDate(resource.createdAt)}</p></div>
             </div>
           </div>
-        </article>
+          </article>
+          <AttachmentManager
+            resource={resource}
+            canManage={Boolean(canManage && resource.status !== 'archived')}
+            onResourceChanged={() => {
+              getResource(id).then(setResource).catch((requestError: Error) => setError(requestError.message))
+            }}
+          />
+        </div>
 
         <aside className="space-y-4">
           {canManage && resource.status !== 'archived' && (
@@ -142,9 +152,9 @@ export function ResourceDetailPage() {
             </section>
           )}
           <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
-            <span className="grid size-10 place-items-center rounded-lg bg-primary-soft text-primary"><FileClock className="size-5" aria-hidden="true" /></span>
-            <h3 className="mt-4 text-sm font-semibold text-card-foreground">File attachment coming in Phase 4</h3>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">This page currently represents verified resource metadata only. No file or download is being simulated.</p>
+            <span className="grid size-10 place-items-center rounded-lg bg-primary-soft text-primary"><ShieldCheck className="size-5" aria-hidden="true" /></span>
+            <h3 className="mt-4 text-sm font-semibold text-card-foreground">Private, authorized files</h3>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">Attachment names are visible with approved metadata. Signing in is always required before a physical file is downloaded.</p>
           </section>
           <section className="rounded-xl border border-border bg-card p-5 shadow-soft">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Last updated</p>

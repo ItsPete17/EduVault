@@ -2,6 +2,7 @@ import { AlertCircle, ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { AttachmentManager } from '@/components/attachment-manager'
 import { ResourceMetadataForm } from '@/components/resource-metadata-form'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -80,6 +81,13 @@ export function EditResourcePage() {
         <p className="mt-2 text-sm text-muted-foreground">Protected ownership, status, and approval fields are managed only by the backend.</p>
       </div>
       <ResourceMetadataForm resource={resource} submitLabel="Save changes" error={error} onSubmit={handleSubmit} />
+      <AttachmentManager
+        resource={resource}
+        canManage={resource.status !== 'archived'}
+        onResourceChanged={() => {
+          getResource(id).then(setResource).catch((requestError: Error) => setError(requestError.message))
+        }}
+      />
     </div>
   )
 }

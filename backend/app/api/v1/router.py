@@ -1,10 +1,11 @@
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, categories, health, resources, subjects
+from app.api.v1.endpoints import auth, categories, health, resource_files, resources, subjects
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["Health"])
 api_router.include_router(auth.router, tags=["Authentication"])
 api_router.include_router(categories.router, tags=["Categories"])
 api_router.include_router(subjects.router, tags=["Subjects"])
+api_router.include_router(resource_files.router, tags=["Resource files"])
 api_router.include_router(resources.router, tags=["Resources"])

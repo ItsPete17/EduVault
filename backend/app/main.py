@@ -7,7 +7,15 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.core.exceptions import (
+    ConflictError,
+    FileTooLargeError,
+    FileValidationError,
+    ForbiddenError,
+    NotFoundError,
+    ResourceFilePersistenceError,
+    StorageOperationError,
+)
 from app.services.storage import LocalStorageService
 
 
@@ -21,7 +29,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title=settings.app_name,
     description="REST API for the EduVault learning resource platform.",
-    version="0.3.0",
+    version="0.4.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
@@ -51,6 +59,40 @@ def handle_conflict(_: Request, exc: ConflictError) -> JSONResponse:
 @app.exception_handler(ForbiddenError)
 def handle_forbidden(_: Request, exc: ForbiddenError) -> JSONResponse:
     return JSONResponse(status_code=status.HTTP_403_FORBIDDEN, content={"detail": str(exc)})
+
+
+@app.exception_handler(FileTooLargeError)
+def handle_file_too_large(_: Request, exc: FileTooLargeError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+        content={"detail": str(exc)},
+    )
+
+
+@app.exception_handler(FileValidationError)
+def handle_file_validation(_: Request, exc: FileValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": str(exc)},
+    )
+
+
+@app.exception_handler(StorageOperationError)
+def handle_storage_error(_: Request, __: StorageOperationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Private storage could not complete the attachment operation."},
+    )
+
+
+@app.exception_handler(ResourceFilePersistenceError)
+def handle_resource_file_persistence_error(
+    _: Request, __: ResourceFilePersistenceError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "The attachment metadata operation could not complete safely."},
+    )
 
 
 @app.get("/", include_in_schema=False)

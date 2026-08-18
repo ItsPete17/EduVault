@@ -113,7 +113,9 @@ Phase 3 applies these lifecycle rules in the service layer:
 
 ### ResourceFile
 
-Stores file metadata separately from the learning resource. It records both the human-facing original filename and an internal unique stored filename. `file_size` cannot be negative. Deleting a resource cascades to its file metadata, while physical file cleanup remains a service responsibility.
+Stores one attachment's metadata separately from the learning resource, allowing many files per resource. It records a normalized human-facing original filename, a UUID-based internal stored filename, a private relative storage key, canonical MIME type, lowercase extension, raw byte size, and creation time. `file_size` cannot be negative.
+
+Phase 4 never returns `stored_filename` or `storage_path` in API schemas. Uploads are staged and validated before their record is committed; a failed commit removes the newly stored object. Deletion first moves the physical file into private quarantine, commits removal of the row and resource lifecycle update, restores the file if that commit fails, and removes the quarantined copy after success. A missing object produces a controlled API error rather than leaking filesystem details.
 
 ### DownloadHistory
 
@@ -124,12 +126,14 @@ Records which user downloaded which resource and when. It supports a student's h
 - Users, categories, and subjects referenced by a resource use restrictive or nullable relationships so academic ownership is not silently lost.
 - Phase 3 category/subject deletion first checks for resource references and returns a conflict instead of relying on a raw foreign-key error.
 - Phase 3 never physically deletes a resource. The model's physical cascade behavior remains available only for future controlled maintenance because API deletion is safe archival.
+- Phase 4 attachment deletion physically removes the `ResourceFile` row and its private object; it never physically deletes the parent `Resource`.
+- Adding or deleting an attachment resets approved/rejected resources to `pending` and clears `approved_by`, `approved_at`, and `rejection_reason`.
 - Deleting an approving administrator keeps the resource and sets `approved_by` to null.
 - Resource status and role values are PostgreSQL enums for a small, stable domain vocabulary.
 
 ## Migration workflow
 
-The current schema revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. Phase 3 required no schema changes and intentionally adds no migration. From `backend`:
+The current schema revision is `backend/migrations/versions/20260818_0001_initial_schema.py`. The initial schema already contained the Phase 4 `ResourceFile` fields, so Phases 3 and 4 require no schema changes and intentionally add no migration. From `backend`:
 
 ```powershell
 python -m alembic upgrade head

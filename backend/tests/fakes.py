@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 
 from app.core.enums import ResourceSort, ResourceStatus
-from app.core.exceptions import DuplicateEmailError
+from app.core.exceptions import DuplicateEmailError, ResourceFilePersistenceError
 from app.models.category import Category
 from app.models.resource import Resource
+from app.models.resource_file import ResourceFile
 from app.models.subject import Subject
 from app.models.user import User
 from app.schemas.resource import ResourceListQuery
@@ -182,3 +183,42 @@ class InMemoryResourceRepository:
         resource.subject = self.catalog.subjects[resource.subject_id]
         resource.uploader = self.users.users[resource.uploader_id]
         return resource
+
+
+class InMemoryResourceFileRepository:
+    """Attachment test double that can simulate transactional failures."""
+
+    def __init__(self, resources: InMemoryResourceRepository) -> None:
+        self.resources = resources
+        self.files: dict[int, ResourceFile] = {}
+        self.next_id = 1
+        self.fail_create = False
+        self.fail_delete = False
+
+    def list_for_resource(self, resource_id: int) -> list[ResourceFile]:
+        return sorted(
+            (item for item in self.files.values() if item.resource_id == resource_id),
+            key=lambda item: (item.created_at, item.id),
+        )
+
+    def get_for_resource(self, resource_id: int, file_id: int) -> ResourceFile | None:
+        attachment = self.files.get(file_id)
+        if attachment is None or attachment.resource_id != resource_id:
+            return None
+        return attachment
+
+    def create(self, attachment: ResourceFile, resource: Resource) -> ResourceFile:
+        if self.fail_create:
+            raise ResourceFilePersistenceError("Simulated metadata failure")
+        attachment.id = self.next_id
+        attachment.created_at = datetime.now(timezone.utc)
+        self.next_id += 1
+        self.files[attachment.id] = attachment
+        self.resources.save(resource)
+        return attachment
+
+    def delete(self, attachment: ResourceFile, resource: Resource) -> None:
+        if self.fail_delete:
+            raise ResourceFilePersistenceError("Simulated delete failure")
+        self.files.pop(attachment.id, None)
+        self.resources.save(resource)

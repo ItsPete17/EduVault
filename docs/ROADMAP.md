@@ -35,11 +35,11 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 
 ## Phase 4 — File upload and file management
 
-- [ ] Secure multipart upload flow
-- [ ] Filename, type, size, and extension validation
-- [ ] One-to-many resource file management
-- [ ] Authorized file retrieval service
-- [ ] Cleanup, failure recovery, and storage tests
+- [x] Secure multipart upload flow
+- [x] Filename, type, size, and extension validation
+- [x] One-to-many resource file management
+- [x] Authorized file retrieval service
+- [x] Cleanup, failure recovery, and storage tests
 
 ## Phase 5 — Admin approval workflow
 
@@ -53,7 +53,8 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 - [x] Server-side search, filtering, sorting, and pagination (delivered in Phase 3)
 - [x] Resource metadata detail page (delivered in Phase 3)
 - [ ] Supported PDF preview
-- [ ] Authorized downloads and history records
+- [x] Authorized attachment downloads (delivered in Phase 4)
+- [ ] Download history records
 - [ ] Accessible loading, empty, and error states
 
 ## Phase 7 — History, analytics, and dashboard improvements

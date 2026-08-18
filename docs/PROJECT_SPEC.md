@@ -13,7 +13,7 @@ EduVault will provide a single, searchable, role-aware learning resource library
 ### Student
 
 - Search and filter approved resources
-- View resource information and preview supported files
+- View approved resource and attachment information
 - Download authorized materials
 - Review download history and, later, save favorites
 
@@ -58,7 +58,7 @@ stateDiagram-v2
     Archived --> [*]
 ```
 
-Only approved resources appear in the public/student library. Phase 3 implements metadata creation, ownership, safe archival, and resubmission transitions; the administrator approval/rejection interface remains reserved for Phase 5.
+Only approved resources appear in the public/student library. Phase 4 treats attachment additions and deletions as material changes: an approved or rejected resource returns to pending and its previous review metadata is cleared. The administrator approval/rejection interface remains reserved for Phase 5.
 
 ## Major entities
 
@@ -82,4 +82,6 @@ React + Vite + TypeScript
 PostgreSQL   Private file storage
 ```
 
-The system is a modular monolith, not a microservice system. FastAPI controls file authorization and access. The storage service boundary allows local storage to be replaced later without changing route or business logic.
+The system is a modular monolith, not a microservice system. FastAPI controls every physical-file download; the local storage directory is never mounted publicly. PostgreSQL stores attachment metadata while generated UUID filenames and bytes remain behind the storage service boundary, allowing a future S3-compatible implementation without changing resource business logic.
+
+Phase 4 accepts PDF, legacy Word/PowerPoint, OOXML Word/PowerPoint, ZIP, and MP4 files. It performs extension, declared-MIME, and structure/signature checks while streaming through temporary storage. Antivirus scanning, inline document previews, video streaming, and download-history recording are explicitly outside this phase.
