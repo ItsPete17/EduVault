@@ -41,12 +41,24 @@ class DownloadFileSummary(BaseModel):
     file_size: int
 
 
+class DownloadSnapshot(BaseModel):
+    resource_title: str
+    category_name: str | None
+    subject_name: str | None
+    subject_code: str | None
+    original_filename: str | None
+    extension: str | None
+    file_size: int | None
+
+
 class DownloadHistoryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     downloaded_at: datetime
-    resource: DownloadResourceSummary
+    available: bool
+    snapshot: DownloadSnapshot | None
+    resource: DownloadResourceSummary | None
     file: DownloadFileSummary | None
 
 

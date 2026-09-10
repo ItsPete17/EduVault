@@ -5,13 +5,13 @@ import {
   Download,
   Eye,
   FileQuestion,
-  FileText,
   Search,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
+import { DownloadHistoryCard } from '@/components/download-history-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,17 +32,6 @@ const formatDateTime = (value: string) => new Intl.DateTimeFormat('en-US', {
   timeStyle: 'short',
 }).format(new Date(value))
 
-const formatSize = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`
-  const units = ['KB', 'MB', 'GB']
-  let value = bytes / 1024
-  let unit = units[0]
-  for (let index = 1; index < units.length && value >= 1024; index += 1) {
-    value /= 1024
-    unit = units[index]
-  }
-  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${unit}`
-}
 
 const selectClassName = 'h-10 rounded-lg border border-input bg-card px-3 text-sm text-card-foreground shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
@@ -119,23 +108,7 @@ export function DownloadHistoryPage() {
         <div className="space-y-3" aria-label="Loading activity history">{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-32 rounded-xl" />)}</div>
       ) : tab === 'downloads' && downloads?.items.length ? (
         <div className="space-y-3">
-          {downloads.items.map((item) => {
-            const resourceAvailable = item.resource.status === 'approved'
-            return (
-              <article key={item.id} className="rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">{item.file ? <FileText className="size-5" aria-hidden="true" /> : <FileQuestion className="size-5" aria-hidden="true" />}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><Badge tone="primary">{item.resource.subject.code}</Badge><Badge>{item.resource.category.name}</Badge>{!resourceAvailable && <Badge tone="neutral">No longer public</Badge>}</div>
-                    {resourceAvailable ? <Link to={`/resources/${item.resource.id}`} className="mt-2 block truncate text-[15px] font-semibold text-card-foreground hover:text-primary">{item.resource.title}</Link> : <p className="mt-2 truncate text-[15px] font-semibold text-card-foreground">{item.resource.title}</p>}
-                    <p className="mt-1 truncate text-xs text-muted-foreground">{item.file ? `${item.file.originalFilename} · ${item.file.extension.toUpperCase()} · ${formatSize(item.file.fileSize)}` : 'The original attachment has since been removed.'}</p>
-                    <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><CalendarClock className="size-3.5" aria-hidden="true" /> {formatDateTime(item.downloadedAt)}</p>
-                  </div>
-                  {resourceAvailable && <Button asChild variant="secondary" size="sm"><Link to={`/resources/${item.resource.id}`}><BookOpenText aria-hidden="true" /> View resource</Link></Button>}
-                </div>
-              </article>
-            )
-          })}
+          {downloads.items.map((item) => <DownloadHistoryCard key={item.id} item={item} />)}
         </div>
       ) : tab === 'views' && views?.items.length ? (
         <div className="space-y-3">

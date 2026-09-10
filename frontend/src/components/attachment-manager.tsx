@@ -259,7 +259,7 @@ export function AttachmentManager({
                 ? `${policy.allowedExtensions.map((item) => item.toUpperCase()).join(', ')} · up to ${policy.maxUploadSizeMb} MB`
                 : 'Loading the secure upload policy…'}
             </p>
-            <input ref={inputRef} type="file" className="sr-only" accept={accept} onChange={handleInput} disabled={uploading || !policy} />
+            <input ref={inputRef} type="file" aria-label="Choose attachment" className="sr-only" accept={accept} onChange={handleInput} disabled={uploading || !policy} />
             <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => inputRef.current?.click()} disabled={uploading || !policy}>
               Browse files
             </Button>

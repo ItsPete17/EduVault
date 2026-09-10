@@ -29,6 +29,7 @@ from app.repositories.saved_resource import (
     SQLAlchemySavedResourceRepository,
 )
 from app.repositories.user import SQLAlchemyUserRepository, UserRepository
+from app.repositories.admin_user import SQLAlchemyAdminUserRepository, AdminUserRepository
 from app.repositories.view_history import (
     SQLAlchemyViewHistoryRepository,
     ViewHistoryRepository,
@@ -44,6 +45,10 @@ logger = logging.getLogger(__name__)
 
 def get_user_repository(db: Annotated[Session, Depends(get_db)]) -> UserRepository:
     return SQLAlchemyUserRepository(db)
+
+
+def get_admin_user_repository(db: Annotated[Session, Depends(get_db)]) -> AdminUserRepository:
+    return SQLAlchemyAdminUserRepository(db)
 
 
 def get_catalog_repository(db: Annotated[Session, Depends(get_db)]) -> CatalogRepository:

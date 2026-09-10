@@ -181,7 +181,8 @@ def test_postgres_download_history_preview_and_deletion_lifecycle(
                 retained, total = history.list_mine(student, DownloadHistoryQuery())
                 assert total == 2
                 assert all(item.file is None for item in retained)
-                assert all(item.resource.id == resource.id for item in retained)
+                assert all(item.resource is None and not item.available for item in retained)
+                assert all(item.snapshot.resource_title == "Persistent download history guide" for item in retained)
         finally:
             transaction.rollback()
             engine.dispose()

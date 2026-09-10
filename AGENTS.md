@@ -22,6 +22,7 @@ EduVault is a university Digital Learning Resource Management System for student
 - Apply the same backend visibility policy to preview and download. PDF previews must remain authenticated, inline, and history-free; never place a JWT in a preview URL.
 - Record exactly one `DownloadHistory` row for each authorized explicit download after the private object is opened and before transfer begins. Repeated downloads are distinct events, and history queries must remain scoped to the current user.
 - Preserve download events when attachments are deleted by keeping the attachment link nullable; never expose stored filenames, storage keys, or internal paths in history responses.
+- Capture immutable safe download-time metadata snapshots. History display/search must use snapshots, never newly private current metadata; current history navigation requires approval. Preserve legacy events with unknown snapshots rather than backfilling from current records.
 - Allow personal saves only for currently approved resources. Saved rows may survive lifecycle changes, but list/status responses must re-check current approval and never reveal pending, rejected, or archived metadata.
 - Record resource views only through the explicit authenticated view operation after access succeeds. Keep view history separate from downloads, self-scoped, and suppress same-user/resource duplicates for 60 seconds.
 - Keep lecturer analytics aggregate and uploader-scoped, administrator analytics aggregate by default, and student identities out of lecturer resource-performance responses. Perform counts and rankings in PostgreSQL rather than loading complete histories into application memory.
@@ -31,6 +32,8 @@ EduVault is a university Digital Learning Resource Management System for student
 - Return `X-Request-ID` and safe security headers, correlate application logs without recording passwords/JWTs/credentials/private contents, and never expose unexpected exception text to clients.
 - Keep `/health` as dependency-free liveness and `/ready` as a non-destructive PostgreSQL/private-storage check that reveals no credentials or internal paths.
 - Public registration must always create students; role elevation belongs to authorized backend/admin flows.
+- Keep all administrator accounts read-only in normal account-management APIs/UI; administrator creation stays CLI-only. Allow only active administrators to manage normal account activation and Student/Lecturer roles. Block lecturer demotion while any resource is owned, including archived resources, and share the User row lock with resource creation so ownership cannot be orphaned by concurrent changes.
+- Reload current database active state and role on protected requests; inactive accounts must lose access even with old JWTs. Deactivation preserves resources and history and does not silently change publication state.
 - Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
 - Hash passwords with the shared Argon2 security helper and never expose password hashes or complete tokens.
 - Keep public resource queries approved-only in the backend; never rely on frontend filtering for catalog privacy.

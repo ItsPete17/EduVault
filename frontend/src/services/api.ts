@@ -4,6 +4,7 @@ import {
   AUTH_EXPIRED_EVENT,
   clearStoredAccessToken,
   getStoredAccessToken,
+  SESSION_NOTICE_KEY,
 } from '@/features/auth/auth-storage'
 
 export type HealthResponse = {
@@ -34,6 +35,7 @@ apiClient.interceptors.response.use(
       && error.config?.url !== '/auth/login'
     ) {
       clearStoredAccessToken()
+      sessionStorage.setItem(SESSION_NOTICE_KEY, 'Your session is no longer valid. Sign in again; if your account was deactivated, contact an administrator.')
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
     }
     return Promise.reject(error)

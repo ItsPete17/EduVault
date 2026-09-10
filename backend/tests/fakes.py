@@ -341,12 +341,8 @@ class InMemoryDownloadHistoryRepository:
             items = [
                 item
                 for item in items
-                if search in self.resources.get_by_id(item.resource_id).title.casefold()
-                or (
-                    item.resource_file_id in self.files.files
-                    and search
-                    in self.files.files[item.resource_file_id].original_filename.casefold()
-                )
+                if search in (item.resource_title_snapshot or "").casefold()
+                or search in (item.original_filename_snapshot or "").casefold()
             ]
         reverse = query.sort == DownloadHistorySort.NEWEST
         items.sort(

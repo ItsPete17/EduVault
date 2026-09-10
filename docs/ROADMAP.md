@@ -85,4 +85,19 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 - [x] Production environment guidance plus synchronized PostgreSQL/private-storage backup and restore plan
 - [x] Final API/database/project documentation and complete manual regression checklist
 
-Phase 8 is the final planned implementation phase. Presentation/report artifacts can now be created from the tested release candidate without expanding product scope.
+## Phase 9 — Software compliance completion and regression
+
+- [x] Download-time metadata snapshots, safe legacy unknowns, approved-only current links, and snapshot-only search
+- [x] Additive migration `0006`, preserving revisions `0001`–`0005` and existing events
+- [x] Download/view/saved privacy regressions across pending, rejected, archived, and re-approved resources
+- [x] Administrator user listing, search/filter/pagination, safe details, activation, and Student/Lecturer role changes
+- [x] Read-only administrator accounts, CLI-only administrator creation, ownership-safe lecturer demotion, and inactive JWT enforcement
+- [x] User Management page/navigation, confirmation/errors, and graceful stale-session clearing
+- [x] Vitest/Testing Library/jsdom frontend regression suite and test type-checking
+- [x] Streaming upload-boundary/cleanup checks and bounded account-list query validation
+- [x] Disposable PostgreSQL migration/legacy/round-trip/full-suite/bootstrap/startup validation tool
+- [x] Read-only localhost timing tool with measured results rather than claimed performance targets
+- [x] Technical API/model/setup documentation and expanded manual checklist
+- [ ] Complete the manual browser/device release checklist; automated DOM/API tests are not manual browser evidence
+
+No Phase 1–8 feature was intentionally removed. Academic prose, formal use cases, report diagrams, wireframes, screenshots/captions, testing chapters, and references remain deferred. Prepare those from the stable application after manual release verification; no such artifacts are delivered in Phase 9.

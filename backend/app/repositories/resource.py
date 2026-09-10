@@ -5,8 +5,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.enums import ResourceSort, ResourceStatus
-from app.core.exceptions import ConflictError
+from app.core.enums import ResourceSort, ResourceStatus, UserRole
+from app.core.exceptions import ConflictError, ForbiddenError
+from app.models.user import User
 from app.models.resource import Resource
 from app.models.resource_file import ResourceFile
 from app.schemas.resource import ResourceListQuery
@@ -168,6 +169,12 @@ class SQLAlchemyResourceRepository:
         return counts
 
     def create(self, resource: Resource) -> Resource:
+        # Serialize creation against account demotion/deactivation. Re-read role
+        # under the same user lock used by account administration.
+        uploader = self.db.scalar(select(User).where(User.id == resource.uploader_id)
+                                  .with_for_update().execution_options(populate_existing=True))
+        if uploader is None or not uploader.is_active or uploader.role not in {UserRole.LECTURER, UserRole.ADMIN}:
+            raise ForbiddenError("This account can no longer create resources")
         return self._save(resource)
 
     def save(self, resource: Resource) -> Resource:

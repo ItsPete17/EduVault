@@ -63,6 +63,35 @@ Login and registration use independent process-local sliding-window buckets per 
 
 Returns the current active user's public fields. Bearer authentication is required.
 
+## Administrator account management
+
+All paths below require an active administrator. Anonymous/inactive callers receive `401`; Students/Lecturers receive `403`. Account IDs do not grant access. There are no account creation/deletion or administrator-promotion endpoints.
+
+### `GET /api/v1/admin/users`
+
+Parameters: `search` (trimmed name/email, maximum 200 characters), `role=student|lecturer|admin`, `is_active=true|false`, `page` (default 1), `size` (default 20, maximum 100; UI requests 12), and `sort=newest|name` (default newest). Wildcards are escaped and ordering is allowlisted. Returns `items`, `page`, `size`, `total`, and `pages`. A page uses a count query plus one paged query with aggregated ownership counts, not one query per user.
+
+Each account contains only `id`, `full_name`, `email`, `role`, `is_active`, `created_at`, `updated_at`, and `owned_resource_count` (including archived resources). No hash, credential, or token fields are returned.
+
+### `GET /api/v1/admin/users/{user_id}`
+
+Returns the same safe account detail or controlled `404`.
+
+### `PATCH /api/v1/admin/users/{user_id}`
+
+Accepts one or both explicitly non-null fields:
+
+```json
+{ "role": "lecturer", "is_active": true }
+```
+
+Only `student` and `lecturer` are accepted roles, and `is_active` must be a JSON boolean. Empty bodies, null values, extra fields, and `role: admin` return `422`. Returns updated safe account details.
+
+- Any administrator target, including self, is read-only (`409`). New administrator creation remains the interactive backend bootstrap CLI.
+- Lecturer-to-Student demotion is blocked (`409`) while any owned resource exists, including archived resources. There is no silent ownership transfer or resource deletion. Resource creation and account updates share a User row lock and creation rechecks current role/active state.
+- Normal Students/Lecturers may be activated/deactivated. Their histories/resources remain, and approved resources remain public. Subsequent protected requests reload active state and database role; old JWT role claims cannot bypass changes.
+- Inactive login uses the same generic credential failure as a wrong password. An existing JWT gets `401` while its account is inactive. The frontend clears stale authentication and displays a sign-in notice. Reactivation restores normal validity checks; an unexpired old token is not permanently revoked.
+
 ## Categories
 
 Category reads are public because the library uses them as filters. All writes require `admin`.
@@ -360,12 +389,12 @@ Supported query parameters:
 
 | Parameter | Meaning |
 | --- | --- |
-| `search` | Case-insensitive resource-title or current attachment-filename search, trimmed, maximum 200 characters |
+| `search` | Case-insensitive snapshot-title or snapshot-filename search only, trimmed, maximum 200 characters |
 | `page` | 1-based page, default `1` |
 | `size` | Page size, default `20`, maximum `100` |
 | `sort` | `newest` or `oldest`; default `newest` |
 
-The search query escapes SQL wildcard characters and uses parameter-bound SQLAlchemy expressions. Each item includes the event ID and timestamp, a resource summary with status/category/subject, and the attachment summary when it still exists:
+The search query escapes SQL wildcard characters and uses parameter-bound SQLAlchemy expressions. It never searches current resource/attachment metadata. Each item includes the event ID, timestamp, historical `snapshot`, and `available`. Current `resource`/`file` summaries are nullable and only returned while the resource is approved (for all history viewers):
 
 ```json
 {
@@ -373,6 +402,16 @@ The search query escapes SQL wildcard characters and uses parameter-bound SQLAlc
     {
       "id": 12,
       "downloaded_at": "2026-08-18T16:20:00Z",
+      "available": true,
+      "snapshot": {
+        "resource_title": "Database Normalization Guide",
+        "category_name": "Lecture Notes",
+        "subject_name": "Database Systems",
+        "subject_code": "DBS301",
+        "original_filename": "normalization-guide.pdf",
+        "extension": "pdf",
+        "file_size": 760214
+      },
       "resource": {
         "id": 7,
         "title": "Database Normalization Guide",
@@ -395,7 +434,9 @@ The search query escapes SQL wildcard characters and uses parameter-bound SQLAlc
 }
 ```
 
-Resource archival retains the event and resource summary. Attachment deletion also retains the event but returns `"file": null`, because the nullable foreign key uses `ON DELETE SET NULL`. Stored filenames, private storage keys, uploader internals, password hashes, and tokens are never exposed.
+Pending, rejected, or archived resources retain the event and safe snapshot but return `"available": false`, `"resource": null`, and `"file": null`. Neither history display nor search reveals newly private metadata. Re-approval restores current resource navigation without rewriting the snapshot. Attachment deletion retains the snapshot but sets current `file` to null through `ON DELETE SET NULL`; the frontend still displays the historical filename/size.
+
+Pre-0006 events have `"snapshot": null`: historical text is explicitly unavailable and never reconstructed from current metadata. They remain in unfiltered history and can regain current resource navigation if approved, but do not match snapshot searches. Snapshots contain no description, stored filename, private storage key, uploader internals, hash, or token. The history page and recent-download dashboard display snapshot text rather than live summaries.
 
 ## Saved resources
 

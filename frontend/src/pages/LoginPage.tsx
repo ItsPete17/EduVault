@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/features/auth/auth-context'
 import { AuthenticationError } from '@/features/auth/auth-service'
+import { SESSION_NOTICE_KEY } from '@/features/auth/auth-storage'
 
 type LoginLocationState = {
   from?: string
@@ -29,6 +30,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [sessionNotice] = useState(() => sessionStorage.getItem(SESSION_NOTICE_KEY))
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -36,6 +38,7 @@ export function LoginPage() {
     setSubmitting(true)
     try {
       await login(email, password, remember)
+      sessionStorage.removeItem(SESSION_NOTICE_KEY)
       navigate(safeDestination(state?.from), { replace: true })
     } catch (caughtError) {
       setError(
@@ -64,6 +67,7 @@ export function LoginPage() {
           </div>
         )}
 
+        {sessionNotice && <p role="status" className="mb-5 rounded-lg bg-warning-soft p-3 text-sm text-warning">{sessionNotice}</p>}
         <form className="space-y-5" onSubmit={handleSubmit}>
           <div>
             <label htmlFor="email" className="mb-2 block text-sm font-semibold text-foreground">Email address</label>

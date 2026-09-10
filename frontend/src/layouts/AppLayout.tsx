@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   SquarePlus,
   X,
+  UsersRound,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -32,6 +33,7 @@ const roleNavigation = {
   admin: [
     { label: 'Review Queue', to: '/admin/reviews', icon: ClipboardCheck },
     { label: 'Catalog Management', to: '/admin/catalog', icon: ShieldCheck },
+    { label: 'User Management', to: '/admin/users', icon: UsersRound },
   ],
 } satisfies Record<UserRole, { label: string; to: string; icon: typeof Files }[]>
 
@@ -162,6 +164,8 @@ export function AppLayout() {
       ? { title: 'Saved Resources', description: 'Return to your approved learning collection.' }
     : location.pathname === '/access-denied'
       ? { title: 'Access Denied', description: 'This area is restricted to another role.' }
+    : location.pathname === '/admin/users'
+      ? { title: 'User Management', description: 'Manage normal account access and roles.' }
     : location.pathname === '/my-resources'
       ? { title: 'My Resources', description: 'Manage your learning-resource metadata.' }
       : location.pathname === '/resources/new'

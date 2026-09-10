@@ -291,9 +291,11 @@ def test_saved_search(context: EngagementContext) -> None:
     assert response.json()["total"] == 1
 
 
-def test_saved_resource_becoming_pending_is_not_leaked(context: EngagementContext) -> None:
+@pytest.mark.parametrize("private_status", [ResourceStatus.PENDING, ResourceStatus.REJECTED, ResourceStatus.ARCHIVED])
+def test_saved_resource_becoming_pending_is_not_leaked(context: EngagementContext, private_status) -> None:
     save(context, context.student, context.approved)
-    context.approved.status = ResourceStatus.PENDING
+    context.approved.status = private_status
+    context.approved.title = "New private saved title"
     response = api_request("GET", "/api/v1/saved-resources", headers=auth(context.student))
     status = api_request(
         "GET",
@@ -304,6 +306,8 @@ def test_saved_resource_becoming_pending_is_not_leaked(context: EngagementContex
     assert response.json()["total"] == 0
     assert status.json()["resource_ids"] == []
     assert len(context.saved.saved) == 1
+    assert "New private saved title" not in response.text
+    assert api_request("GET", "/api/v1/saved-resources", params={"search": "New private"}, headers=auth(context.student)).json()["total"] == 0
 
 
 def test_reapproved_saved_resource_becomes_accessible(context: EngagementContext) -> None:
@@ -468,14 +472,17 @@ def test_resource_archival_retains_view_event(context: EngagementContext) -> Non
     assert len(context.views.views) == 1
 
 
-def test_view_history_cannot_bypass_current_access(context: EngagementContext) -> None:
+@pytest.mark.parametrize("private_status", [ResourceStatus.PENDING, ResourceStatus.REJECTED, ResourceStatus.ARCHIVED])
+def test_view_history_cannot_bypass_current_access(context: EngagementContext, private_status) -> None:
     add_view(context, context.student, context.approved)
-    context.approved.status = ResourceStatus.PENDING
+    context.approved.status = private_status
+    context.approved.title = "New private viewed title"
     response = api_request("GET", "/api/v1/view-history", headers=auth(context.student))
     item = response.json()["items"][0]
     assert item["available"] is False
     assert item["resource"] is None
     assert context.approved.title not in response.text
+    assert api_request("GET", "/api/v1/view-history", params={"search": "New private"}, headers=auth(context.student)).json()["total"] == 0
 
 
 def test_view_history_search_omits_private_metadata(context: EngagementContext) -> None:

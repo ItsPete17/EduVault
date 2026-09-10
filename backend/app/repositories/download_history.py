@@ -8,7 +8,6 @@ from app.core.enums import DownloadHistorySort
 from app.core.exceptions import DownloadHistoryPersistenceError
 from app.models.download_history import DownloadHistory
 from app.models.resource import Resource
-from app.models.resource_file import ResourceFile
 from app.schemas.download_history import DownloadHistoryQuery
 
 
@@ -39,8 +38,8 @@ class SQLAlchemyDownloadHistoryRepository:
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
         return or_(
-            Resource.title.ilike(pattern, escape="\\"),
-            ResourceFile.original_filename.ilike(pattern, escape="\\"),
+            DownloadHistory.resource_title_snapshot.ilike(pattern, escape="\\"),
+            DownloadHistory.original_filename_snapshot.ilike(pattern, escape="\\"),
         )
 
     def _by_id(self, history_id: int) -> DownloadHistory | None:

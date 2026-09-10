@@ -28,12 +28,12 @@ Use this checklist against a dedicated development or release-candidate environm
 - [ ] **DB-01 — Migrate an empty database**
   - **Precondition:** Empty dedicated PostgreSQL database.
   - **Steps:** Point `DATABASE_URL` to it; run `python -m alembic upgrade head`, `python -m alembic current`, and `python -m alembic check`.
-  - **Expected:** Revisions `0001` through `0005` apply; current revision is `20260819_0005`; no schema drift is reported.
+  - **Expected:** Revisions `0001` through `0006` apply; current revision is `20260911_0006`; no schema drift is reported.
   - **Notes:**
 - [ ] **DB-02 — Verify migration round trip**
   - **Precondition:** Disposable migrated database with no required data.
-  - **Steps:** Downgrade from `0005` to `0004`; upgrade to head again.
-  - **Expected:** Hardening indexes are removed and recreated without modifying older migration files.
+  - **Steps:** Downgrade from `0006` to `0005`; upgrade to head again. Use generated legacy events only, because downgrading loses snapshot values.
+  - **Expected:** Snapshot columns are removed/recreated; event rows survive with unknown snapshots and no private backfill. Older migration files are unchanged.
   - **Notes:**
 
 ## 3. Authentication
@@ -217,7 +217,7 @@ Use this checklist against a dedicated development or release-candidate environm
 - [ ] **DH-02 — Retained event after deletion/archive**
   - **Precondition:** Existing download event.
   - **Steps:** Delete attachment and archive resource; reopen history.
-  - **Expected:** Event remains; deleted file metadata is safely unavailable; history does not restore access.
+  - **Expected:** Event and download-time snapshot remain; current deleted-file metadata/link is unavailable; history does not restore access.
   - **Notes:**
 
 ## 16. View history
@@ -346,9 +346,55 @@ Use this checklist against a dedicated development or release-candidate environm
   - **Notes:**
 - [ ] **BUILD-02 — Frontend release validation**
   - **Precondition:** Frontend dependencies installed.
-  - **Steps:** Run `npm run lint` and `npm run build`; inspect generated chunks; serve the build and follow the browser smoke sections above.
+  - **Steps:** Run `npm run test:run`, `npm run lint`, and `npm run build`; inspect generated chunks; serve the build and follow the browser smoke sections above.
   - **Expected:** Build succeeds, routes remain lazy, initial entry stays below 500 kB, and Vite emits no chunk-size warning.
   - **Notes:**
+
+## 26. Administrator user management
+
+- [ ] **USR-01 — List, search, filter, and details**
+  - **Precondition:** Admin and a mix of active/inactive accounts across roles; enough accounts for pagination.
+  - **Steps:** Open User Management; search name/email; filter role/status; sort name/newest; paginate; open Manage.
+  - **Expected:** Correct safe account details/counts, loading/error/empty states, and no hashes/tokens. Student/Lecturer/anonymous direct API attempts fail.
+  - **Notes:**
+- [ ] **USR-02 — Role changes and ownership safety**
+  - **Precondition:** Student, resource-free Lecturer, and Lecturer owning an archived or non-archived resource.
+  - **Steps:** Promote Student; demote resource-free Lecturer; attempt owner demotion through UI and PATCH. Cancel and confirm changes separately.
+  - **Expected:** Only confirmed permitted changes persist; owner demotion returns controlled `409`; resources retain ownership; aggregate account-role counts update.
+  - **Notes:**
+- [ ] **USR-03 — Administrator protection**
+  - **Precondition:** Two administrator accounts.
+  - **Steps:** Inspect both administrators, attempt self/other deactivation or demotion, and send `role: admin` for a normal account.
+  - **Expected:** Admins are read-only; protected mutations return `409` or schema `422`. No API/UI administrator creation or account deletion exists; bootstrap CLI remains explicit.
+  - **Notes:**
+
+## 27. Inactive accounts
+
+- [ ] **USR-04 — Deactivate and reactivate**
+  - **Precondition:** Student and Lecturer with signed-in sessions and known resources/events.
+  - **Steps:** Deactivate each as Admin; use the old token on protected APIs; attempt login; reactivate and sign in again.
+  - **Expected:** Inactive login/protected requests fail; browser session clears with a useful message. Resources/events remain and approved content remains public. Reactivation restores access under normal JWT validity rules.
+  - **Notes:**
+
+## 28. History privacy regression
+
+- [ ] **HIS-01 — Private edits and snapshot search**
+  - **Precondition:** Student explicitly downloaded an approved resource.
+  - **Steps:** Edit its title/classification/attachment as Lecturer; inspect Student history and dashboard; search the new private title/filename and old snapshot text. Repeat for rejected and archived states.
+  - **Expected:** Event and original snapshot remain; no new private metadata or link appears; only historical text matches. Current resource/file summaries are null while unapproved.
+  - **Notes:**
+- [ ] **HIS-02 — Re-approval, deletion, and legacy events**
+  - **Precondition:** A snapshot event plus a generated pre-0006 legacy event in a disposable database.
+  - **Steps:** Re-approve the resource; delete its attachment; inspect both histories.
+  - **Expected:** Re-approval restores current navigation without rewriting old text. Deletion keeps the historical filename. Legacy text is explicitly unavailable, not guessed/backfilled; events remain.
+  - **Notes:**
+- [ ] **HIS-03 — View/saved privacy**
+  - **Precondition:** Student viewed and saved approved content.
+  - **Steps:** Make it pending, rejected, and archived with a new title; query/search view history and saved resources; re-approve eligible content.
+  - **Expected:** Student view history hides inaccessible current metadata/search matches; saved list/status omit it. Relationships/events persist; re-approval restores approved access.
+  - **Notes:**
+
+These entries remain unchecked until actually exercised manually. Automated release validation is complementary evidence, not a completed browser checklist.
 
 ## Bug report template
 

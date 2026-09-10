@@ -344,7 +344,8 @@ def test_archived_resource_does_not_erase_history(context: DownloadContext) -> N
     item = api_request(
         "GET", "/api/v1/download-history", headers=auth(context.student)
     ).json()["items"][0]
-    assert item["resource"]["status"] == "archived"
+    assert item["resource"] is None and item["available"] is False
+    assert item["snapshot"]["resource_title"] == "Normalization Guide"
 
 
 def test_attachment_deletion_keeps_history_page_usable(context: DownloadContext) -> None:
@@ -360,7 +361,8 @@ def test_attachment_deletion_keeps_history_page_usable(context: DownloadContext)
     item = api_request(
         "GET", "/api/v1/download-history", headers=auth(context.student)
     ).json()["items"][0]
-    assert item["resource"]["title"] == "Normalization Guide"
+    assert item["snapshot"]["resource_title"] == "Normalization Guide"
+    assert item["snapshot"]["original_filename"] == "guide.pdf"
     assert item["file"] is None
 
 

@@ -27,11 +27,13 @@ EduVault will provide a single, searchable, role-aware learning resource library
 ### Administrator
 
 - Review pending uploads and approve or reject them with a reason
-- Manage users, roles, categories, and subjects
-- Archive resources and monitor download/activity records
+- Manage categories and subjects; list/search/filter users and inspect safe account details
+- Activate/deactivate normal accounts and change Student/Lecturer roles subject to ownership safeguards
+- View administrator accounts read-only; administrator creation remains CLI-controlled
+- Archive resources and monitor aggregate download/activity statistics, not other users' personal history
 - Review useful platform statistics
 
-## Planned features
+## Implemented features
 
 - Public landing page and authenticated application shell
 - Registration, login, JWT sessions, password hashing, and role authorization
@@ -43,7 +45,7 @@ EduVault will provide a single, searchable, role-aware learning resource library
 - Download history, favorites, activity records, and useful statistics
 - Responsive light, dark, and system themes
 
-Phase 1 reference mocks remain isolated for design history. Since Phase 3, the production library, resource details, lecturer workspace, and catalog administration use the versioned API and PostgreSQL records.
+Production pages use the versioned API and PostgreSQL records. Mock data exists only in isolated test fixtures.
 
 ## Resource lifecycle
 
@@ -69,7 +71,7 @@ Only approved resources appear in the public/student library. Metadata edits and
 - **Resource:** title, description, uploader, classification, moderation state, and review information
 - **ResourceFile:** private storage metadata for one file attached to a resource
 - **ResourceReview:** immutable administrator decision, reason, reviewer, and decision time for a resource
-- **DownloadHistory:** immutable personal transfer event connecting a user, resource, optional attachment, and download time
+- **DownloadHistory:** immutable personal transfer event connecting a user, resource, optional attachment, download time, and safe download-time metadata snapshots
 - **SavedResource:** unique personal bookmark relationship between a user and resource
 - **ResourceViewHistory:** authenticated accessible Resource Detail event, separate from downloads
 
@@ -98,4 +100,8 @@ Phase 7 adds persistent saved resources and explicit authenticated view events. 
 
 Phase 8 hardens the completed product without adding a new business module. Login, registration, and upload endpoints have environment-configured process-local sliding-window protection. Each response receives safe correlation and browser security headers; unexpected failures are logged server-side with a request ID and return no internal exception text. JSON application logs cover startup/shutdown, authorization rejection, upload/storage failures, review decisions, readiness failures, and unexpected exceptions without recording passwords, JWTs, credentials, or private contents. `/health` remains a liveness check while `/ready` verifies PostgreSQL and private-storage availability. Production configuration rejects placeholder secrets, wildcard/invalid CORS origins, non-PostgreSQL URLs, and unsafe storage configuration.
 
-The final frontend retains route-level lazy loading and adds a crash boundary, explicit access-denied page, keyboard-contained mobile navigation, skip link, form-error associations, removal of stale phase/demo affordances, and consistent loading/error/retry behavior. The project remains intentionally limited to local private storage, PDF-only inline preview, authorized download for other supported formats, and a single application instance; cloud storage, antivirus, video streaming, conversion, notifications, password recovery, social login, AI, comments, ratings, and messaging are not implemented.
+Phase 9 closes software-compliance gaps with snapshot-based download history, administrator account management, frontend automated tests, streaming-boundary regressions, and repeatable isolated PostgreSQL release/timing tools. History search uses historical title/filename snapshots only. Current download-history resource/file summaries and navigation require current approval, even for privileged viewers; legacy events remain with explicitly unknown historical metadata. View history retains its existing current-viewer authorization and saved resources remain approved-only.
+
+Account management supports paginated name/email search, role/active filters, newest/name sorting, safe details, activation/deactivation, and Student/Lecturer changes only. All administrators are read-only, including self; there is no API account creation, deletion, or administrator promotion. Lecturer demotion returns `409` while any owned resource exists, including archived resources; ownership is never silently transferred. Deactivation preserves histories/resources and their publication state, but subsequent login and protected requests reject the account even with an existing JWT. Reactivation restores access according to normal token validity. Current database roles, not JWT role claims, govern authorization.
+
+The frontend retains route-level lazy loading, a crash boundary, explicit access-denied page, keyboard-contained mobile navigation, skip link, form-error associations, and consistent loading/error/retry behavior. Vitest/Testing Library tests complement backend and real PostgreSQL tests; manual browser/device release verification remains necessary. The project remains intentionally limited to local private storage, PDF-only inline preview, authorized download for other supported formats, and a single application instance; cloud storage, antivirus, video streaming, conversion, notifications, password recovery, social login, AI, comments, ratings, and messaging are not implemented.

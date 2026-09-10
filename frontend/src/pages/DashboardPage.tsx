@@ -115,9 +115,10 @@ function PersonalActivity({
       <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold text-card-foreground">{title}</h2><p className="mt-0.5 text-xs text-muted-foreground">{description}</p></div><Button asChild variant="ghost" size="sm"><Link to="/download-history">View all <ArrowRight aria-hidden="true" /></Link></Button></div>
       {items.length ? <div className="divide-y divide-border">{items.map((item) => {
         const resource = item.resource
-        const available = resource?.status === 'approved'
-        const label = resource?.title ?? 'Resource details are private'
-        const detail = kind === 'download' ? (item as DownloadHistoryItem).file?.originalFilename ?? 'Attachment removed' : resource ? resource.subject.name : 'No longer accessible'
+        const download = kind === 'download' ? item as DownloadHistoryItem : null
+        const available = resource?.status === 'approved' && (!download || download.available)
+        const label = download ? download.snapshot?.resourceTitle ?? 'Historical details unavailable' : resource?.title ?? 'Resource details are private'
+        const detail = download ? download.snapshot?.originalFilename ?? 'Historical file details unavailable' : resource ? resource.subject.name : 'No longer accessible'
         const row = <><span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', available ? 'bg-primary-soft text-primary' : 'bg-muted text-muted-foreground')}><Icon className="size-4" aria-hidden="true" /></span><div className="min-w-0"><p className="truncate text-sm font-semibold text-card-foreground">{label}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{detail}</p></div></>
         return available && resource ? <Link key={item.id} to={`/resources/${resource.id}`} className="flex items-center gap-3 px-5 py-4 transition hover:bg-muted/35">{row}</Link> : <div key={item.id} className="flex items-center gap-3 px-5 py-4">{row}</div>
       })}</div> : <div className="p-8 text-center"><Icon className="mx-auto size-5 text-muted-foreground" aria-hidden="true" /><p className="mt-3 text-sm font-semibold text-card-foreground">No activity yet</p><p className="mt-1 text-xs text-muted-foreground">Your personal activity will appear here.</p></div>}

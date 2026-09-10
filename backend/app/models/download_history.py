@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Index, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base_class import Base
@@ -27,6 +27,15 @@ class DownloadHistory(Base):
     downloaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )
+
+    # Unknown for legacy events; never backfill from mutable current metadata.
+    resource_title_snapshot: Mapped[str | None] = mapped_column(String(220))
+    category_name_snapshot: Mapped[str | None] = mapped_column(String(100))
+    subject_name_snapshot: Mapped[str | None] = mapped_column(String(150))
+    subject_code_snapshot: Mapped[str | None] = mapped_column(String(30))
+    original_filename_snapshot: Mapped[str | None] = mapped_column(String(255))
+    extension_snapshot: Mapped[str | None] = mapped_column(String(30))
+    file_size_snapshot: Mapped[int | None] = mapped_column(BigInteger)
 
     user: Mapped["User"] = relationship(back_populates="download_history")
     resource: Mapped["Resource"] = relationship(back_populates="downloads")

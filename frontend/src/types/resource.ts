@@ -117,13 +117,23 @@ export type ResourceStats = {
 export type DownloadHistoryItem = {
   id: number
   downloadedAt: string
+  available: boolean
+  snapshot: {
+    resourceTitle: string
+    categoryName: string | null
+    subjectName: string | null
+    subjectCode: string | null
+    originalFilename: string | null
+    extension: string | null
+    fileSize: number | null
+  } | null
   resource: {
     id: number
     title: string
     status: ResourceStatus
     category: CatalogSummary
     subject: SubjectSummary
-  }
+  } | null
   file: Pick<ResourceFile, 'id' | 'originalFilename' | 'extension' | 'fileSize'> | null
 }
 

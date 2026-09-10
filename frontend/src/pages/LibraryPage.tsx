@@ -192,7 +192,7 @@ export function LibraryPage() {
           {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className={view === 'grid' ? 'h-72 rounded-xl' : 'h-32 rounded-xl'} />)}
         </div>
       ) : error ? (
-        <div className="mt-4 flex min-h-72 flex-col items-center justify-center rounded-2xl border border-danger/20 bg-card px-6 text-center">
+        <div role="alert" className="mt-4 flex min-h-72 flex-col items-center justify-center rounded-2xl border border-danger/20 bg-card px-6 text-center">
           <span className="grid size-12 place-items-center rounded-xl bg-danger-soft text-danger"><AlertCircle className="size-5" aria-hidden="true" /></span>
           <h2 className="mt-4 text-base font-semibold text-card-foreground">We couldn’t load the library</h2>
           <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">{error}</p>

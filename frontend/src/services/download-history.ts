@@ -10,13 +10,23 @@ import type {
 type ApiDownloadHistoryItem = {
   id: number
   downloaded_at: string
+  available: boolean
+  snapshot: {
+    resource_title: string
+    category_name: string | null
+    subject_name: string | null
+    subject_code: string | null
+    original_filename: string | null
+    extension: string | null
+    file_size: number | null
+  } | null
   resource: {
     id: number
     title: string
     status: ResourceStatus
     category: { id: number; name: string; slug: string }
     subject: { id: number; name: string; code: string }
-  }
+  } | null
   file: {
     id: number
     original_filename: string
@@ -36,6 +46,16 @@ type ApiDownloadHistoryPage = {
 const mapHistoryItem = (item: ApiDownloadHistoryItem): DownloadHistoryItem => ({
   id: item.id,
   downloadedAt: item.downloaded_at,
+  available: item.available,
+  snapshot: item.snapshot ? {
+    resourceTitle: item.snapshot.resource_title,
+    categoryName: item.snapshot.category_name,
+    subjectName: item.snapshot.subject_name,
+    subjectCode: item.snapshot.subject_code,
+    originalFilename: item.snapshot.original_filename,
+    extension: item.snapshot.extension,
+    fileSize: item.snapshot.file_size,
+  } : null,
   resource: item.resource,
   file: item.file ? {
     id: item.file.id,

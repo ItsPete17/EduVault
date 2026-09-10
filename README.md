@@ -1,6 +1,6 @@
 # EduVault
 
-EduVault is a university Digital Learning Resource Management System. The completed Phase 8 release candidate combines the Phase 1–7 learning-resource workflow with request-abuse protection, structured logging, correlation IDs, security headers, readiness checks, safer runtime configuration, final accessibility/responsive polish, and comprehensive regression guidance.
+EduVault is a university Digital Learning Resource Management System. Phase 9 adds safe download-time history snapshots, conservative administrator account management, frontend automated regression tests, and repeatable PostgreSQL release validation to the Phase 1–8 learning-resource workflow and security hardening.
 
 The project intentionally remains a focused modular monolith. Video streaming, notifications, comments, ratings, messaging, recommendations, cloud storage, and antivirus integration are outside the current scope.
 
@@ -49,9 +49,11 @@ The project intentionally remains a focused modular monolith. Video streaming, n
 - Administrator catalog management UI with accessible inline editing and deletion confirmation
 - Nested API summaries for category, subject, and uploader data without exposing password hashes
 - Idempotent catalog seed command and safe interactive administrator/lecturer bootstrap commands
-- 229 isolated backend tests plus five optional marked PostgreSQL integration tests (no SQLite substitute)
+- Administrator user search, role/status filters, pagination, account details, activation, and safe Student/Lecturer role changes
+- Download-time snapshots with approved-only current navigation and snapshot-only history search
+- Backend isolated and PostgreSQL regression suites, plus 37 frontend component/integration tests
 
-Production pages contain no mock resource or analytics data. Test fixtures remain isolated under `backend/tests`.
+Production pages contain no mock resource or analytics data. Test fixtures remain isolated under `backend/tests` and `frontend/tests`.
 
 ## Project structure
 
@@ -70,19 +72,20 @@ EduVault/
 │   ├── core/              # Configuration, enums, security, and exceptions
 │   ├── db/                # SQLAlchemy metadata and PostgreSQL session
 │   ├── middleware/        # Request IDs, safe 500 responses, and security headers
-│   ├── models/            # Phase 1 SQLAlchemy entities
+│   ├── models/            # SQLAlchemy domain and history entities
 │   ├── repositories/      # PostgreSQL data-access layer
 │   ├── schemas/           # Validated request and response models
-│   ├── scripts/           # Explicit bootstrap, seed, and demo commands
+│   ├── scripts/           # Bootstrap, seed, isolated validation, and timing tools
 │   └── services/          # Authentication, catalog, resource, and storage rules
-├── backend/migrations/    # Alembic environment and initial schema revision
-├── backend/tests/         # Isolated API tests and optional PostgreSQL test
+├── backend/migrations/    # Alembic revisions 0001 through 0006
+├── backend/tests/         # Isolated API tests and PostgreSQL integration tests
+├── frontend/tests/        # Vitest + Testing Library regression tests
 └── docs/                  # Specification, roadmap, database, and API reference
 ```
 
 ## Prerequisites
 
-- Node.js 22.12 or newer and npm 11 or newer
+- Node.js 22.22.2+ on the 22.x line or 24.15+ on the 24.x line, and npm 11+ (validated with Node 24.16.0; test dependencies require these newer versions)
 - Python 3.12 or newer
 - PostgreSQL 15 or newer
 
@@ -178,6 +181,7 @@ The frontend defaults to `http://127.0.0.1:8000/api/v1`. Change `VITE_API_BASE_U
 | `http://127.0.0.1:5173/admin/reviews` | Administrator pending-review queue |
 | `http://127.0.0.1:5173/admin/reviews/:id` | Administrator review detail and decision |
 | `http://127.0.0.1:5173/admin/catalog` | Administrator category/subject management |
+| `http://127.0.0.1:5173/admin/users` | Administrator account management |
 | `http://127.0.0.1:8000/docs` | OpenAPI/Swagger documentation |
 | `http://127.0.0.1:8000/api/v1/health` | Process liveness |
 | `http://127.0.0.1:8000/api/v1/ready` | PostgreSQL and private-storage readiness |
@@ -205,11 +209,14 @@ cd backend
 
 ```powershell
 cd frontend
+npm run test:run
 npm run lint
 npm run build
 ```
 
-Phase 7 introduced `React.lazy` and `Suspense` at route boundaries. The Phase 6 baseline placed `545.80 kB` in one initial JavaScript entry and triggered Vite's 500 kB warning. The Phase 8 build keeps the shared entry near `375 kB`, creates separate page/feature chunks, and emits no chunk-size warning without changing the threshold.
+Phase 7 introduced `React.lazy` and `Suspense` at route boundaries. The Phase 6 baseline placed `545.80 kB` in one initial JavaScript entry and triggered Vite's 500 kB warning. Phase 9 keeps the shared entry near `376 kB`, creates separate page/feature chunks including User Management, and emits no chunk-size warning without changing the threshold.
+
+Frontend tests use Vitest, React Testing Library, user-event, jest-dom, and jsdom as development-only dependencies. `npm test` starts watch mode; `npm run test:run` type-checks test sources and runs once. The suite covers role guards, expired/inactive sessions, safe errors, library/saved flows, review/file validation, history privacy, PDF Blob cleanup, and account-management safety. DOM tests do not replace browser/device testing.
 
 The normal test suite uses in-memory repository doubles and temporary per-test storage directories. It never opens SQLite, writes to `backend/storage`, or uses the configured development database. To run the optional PostgreSQL catalog, attachment, review, download-history, and engagement-analytics lifecycle tests, create a dedicated database whose name contains `test`, set `TEST_DATABASE_URL`, and run:
 
@@ -218,7 +225,35 @@ $env:TEST_DATABASE_URL = 'postgresql+psycopg://eduvault:password@localhost:5432/
 .\.venv\Scripts\python.exe -m pytest -m postgres
 ```
 
-The test fails closed if `TEST_DATABASE_URL` matches `DATABASE_URL`, is not PostgreSQL, or does not name a test database.
+The tests reject non-PostgreSQL or non-test database names and a test URL matching `DATABASE_URL`. Always use a separate disposable database, never another URL or credential pointing at the development database.
+
+For the complete automated PostgreSQL release check, run from `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.scripts.validate_release
+```
+
+This requires `APP_ENV=development` or `test`, a reachable PostgreSQL server, and `CREATEDB` permission. It creates its own randomly named test database and temporary private storage, checks empty migration through `20260911_0006`, schema drift, legacy-history preservation, a `0006 -> 0005 -> 0006` round trip, all backend tests (including six PostgreSQL tests), catalog seed idempotency, real FastAPI startup, OpenAPI, health, and readiness. It removes only its generated database/storage afterward; it never migrates the existing development database or reuses `TEST_DATABASE_URL`. Give a dedicated test role these permissions if the application role does not have them; production application roles should not need `CREATEDB`.
+
+For repeatable read-only development timings against an already running local API:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.scripts.benchmark_smoke --base-url http://127.0.0.1:8000/api/v1 --samples 5
+```
+
+The loopback-only tool measures health, readiness, search, and pagination, reporting status codes plus minimum/median/p95/maximum milliseconds. It performs no upload, authenticated mutation, or load test. Record dataset size, hardware, sample count, and cold/warm state alongside results; localhost results are not a production SLA. Streaming tests generate bounded temporary data around a 2 MiB test limit without changing the 100 MB default.
+
+Latest Phase 9 automated validation: **293 backend tests passed** (287 isolated + six PostgreSQL tests), **37 frontend tests passed**, lint/build/compile/import/dependency checks passed, and migrations/bootstrap/startup/readiness passed on a fresh disposable PostgreSQL database. The JavaScript entry was **375.96 kB / 124.40 kB gzip**, with no Vite chunk warning. Five-request localhost medians were health **0.925 ms**, readiness **1.617 ms**, search **3.958 ms**, and pagination **3.093 ms**; these used an empty resource catalogue with five seeded categories/subjects, not a representative loaded dataset. A pre-existing Windows pytest cache-path conflict emitted one non-failing `PytestCacheWarning`; `python -m pytest -p no:cacheprovider` runs without writing that cache. Manual/browser checklist items have not been marked passed.
+
+## Phase 9 history and account policies
+
+- New explicit downloads retain immutable title, category name, subject name/code, original filename, extension, and size snapshots. History and dashboard text use these snapshots, never newly private live metadata. Search uses snapshot title/filename only.
+- Pending, rejected, and archived resources return `available: false` with null current resource/file summaries, for every role on this personal history surface. Re-approval restores current navigation; it does not rewrite the snapshot. Deleted attachments retain historical snapshot text.
+- Migration `0006` preserves legacy events with null snapshots. The UI labels their historical metadata unavailable; it never backfills from potentially private current records. Downgrading removes snapshot values, not events. Apply `python -m alembic upgrade head` to the development database before starting this version; release validation intentionally does not migrate it.
+- View history already rechecks current viewer access; saved lists/status remain approved-only. Regression tests cover pending, rejected, and archived changes and search privacy.
+- Only active administrators can list/manage users. Normal accounts can change between Student and Lecturer; demotion is blocked with `409` if any owned resource exists, including archived resources. Account updates and resource creation lock the same uploader row to protect ownership during concurrent role changes.
+- All administrator accounts, including the signed-in administrator, are read-only in this API/UI. There is no account-delete or create/promote-to-admin endpoint. Administrator creation remains the interactive bootstrap CLI.
+- Deactivation preserves resources and histories; approved resources remain public. Login and subsequent protected requests reject inactive users, including existing JWTs. The frontend clears the stale session and explains the sign-in requirement. Reactivation restores login; an otherwise unexpired old JWT can also become valid again because this is active-state enforcement, not a token-revocation system.
 
 ## Manual review lifecycle verification
 
@@ -229,7 +264,7 @@ The test fails closed if `TEST_DATABASE_URL` matches `DATABASE_URL`, is not Post
 5. As the lecturer, edit the approved metadata and confirm the resource returns to **Pending review** while the approval remains in **Review history**.
 6. As the administrator, reject the resubmission with meaningful feedback.
 7. As the lecturer, confirm the current feedback and permanent decision timeline are visible, then edit and resubmit again.
-8. Add or delete an attachment from an approved/rejected resource and confirm the current state resets to `pending` without deleting review or download history. Deleted attachment metadata becomes unavailable in the retained download event.
+8. Add or delete an attachment from an approved/rejected resource and confirm the current state resets to `pending` without deleting review or download history. The current file link becomes unavailable while the historical filename/size snapshot remains.
 9. As a student, open an approved Resource Detail page, save it, download a file, and verify the dashboard plus **Saved Resources** and both **Activity History** tabs update.
 10. As the lecturer, edit that approved resource and confirm saved/view APIs do not reveal its private metadata while the relationships/events remain; re-approve it as an administrator and confirm the saved item becomes available again.
 11. Confirm lecturer analytics contain only owned aggregate resource engagement and administrator analytics contain global aggregates without individual student identities.

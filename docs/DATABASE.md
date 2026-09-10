@@ -115,7 +115,7 @@ erDiagram
 
 Stores account identity and the `student`, `lecturer`, or `admin` role. Passwords will only be stored as strong hashes. A user can upload resources, approve resources when authorized, and have many download records. Email is unique and indexed.
 
-Phase 2 stores Argon2 hashes in `hashed_password` and uses the existing role enum. Public registration always writes `student`; privileged roles are created only through explicit interactive backend bootstrap commands, not public input. Authentication required no schema change, so no Phase 2 migration was added.
+Phase 2 stores Argon2 hashes in `hashed_password` and uses the existing role enum. Public registration always writes `student`; administrator creation remains an explicit interactive backend bootstrap operation. Phase 9 adds administrator-authorized Student/Lecturer role changes and normal-account activation using existing columns. All administrator accounts are read-only through account-management APIs. Authentication and account management require no new User schema.
 
 Phase 3 also provides an interactive lecturer bootstrap command for development and demonstrations. It uses the same Argon2 security service and is never exposed as a public registration endpoint.
 
@@ -158,7 +158,21 @@ The table is append-only in the application: there are no update or delete repos
 
 Records one successful authorized explicit transfer initiation, including the user, resource, requested attachment, and server-assigned time. Previewing a PDF does not create a row. Repeated downloads create repeated rows.
 
-`resource_file_id` is nullable for backward compatibility and uses `ON DELETE SET NULL`. Deleting an attachment therefore preserves the event and its parent resource context while omitting unavailable file metadata from the API. Archiving a resource is only a status transition and also preserves its history. Physical deletion of the related user or resource remains a controlled cascading maintenance behavior.
+`resource_file_id` is nullable for backward compatibility and uses `ON DELETE SET NULL`. Deleting an attachment preserves its event and historical snapshot; current file metadata becomes unavailable. Archival also preserves history. Physical deletion of the related user or resource remains a controlled cascading maintenance behavior, not a normal account/resource API operation.
+
+Revision `20260911_0006` adds seven nullable historical columns to `download_history` (the relationship diagram above shows keys only for this entity):
+
+| Column | PostgreSQL type | Download-time value |
+| --- | --- | --- |
+| `resource_title_snapshot` | varchar(220) | Authorized resource title |
+| `category_name_snapshot` | varchar(100) | Category display name |
+| `subject_name_snapshot` | varchar(150) | Subject display name |
+| `subject_code_snapshot` | varchar(30) | Subject code |
+| `original_filename_snapshot` | varchar(255) | Human-facing filename, never a storage key |
+| `extension_snapshot` | varchar(30) | Validated extension |
+| `file_size_snapshot` | bigint | Attachment size in bytes |
+
+New downloads populate these fields after authorization/object open and before transfer begins. Application code does not rewrite snapshots. Legacy rows retain null values: current records cannot safely reconstruct what was historically visible, so migration performs no backfill. History search matches only snapshot title/filename. Live resource/file summaries require current approval; pending/rejected/archived summaries are null for every history viewer. Re-approval restores navigation without changing the historical text. Descriptions, storage paths, and stored filenames are never snapshots or history response fields.
 
 ### SavedResource
 
@@ -185,6 +199,7 @@ Analytics continues to use SQL `COUNT`, filtered aggregates, `GROUP BY`, and lim
 ## Deletion and moderation rules
 
 - Users, categories, and subjects referenced by a resource use restrictive or nullable relationships so academic ownership is not silently lost.
+- Administrator account updates never delete users. Lecturer demotion is blocked while any resource is owned, including archived resources. Resource creation and role changes lock the same User row; creation rechecks the active database role under that lock. Deactivation preserves ownership, events, and approved publication state.
 - Phase 3 category/subject deletion first checks for resource references and returns a conflict instead of relying on a raw foreign-key error.
 - Phase 3 never physically deletes a resource. The model's physical cascade behavior remains available only for future controlled maintenance because API deletion is safe archival.
 - Phase 4 attachment deletion physically removes the `ResourceFile` row and its private object; it never physically deletes the parent `Resource`.
@@ -198,7 +213,7 @@ Analytics continues to use SQL `COUNT`, filtered aggregates, `GROUP BY`, and lim
 
 ## Migration workflow
 
-The current schema head is `20260819_0005`. Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revisions `0001`–`0004` remain untouched. From `backend`:
+The current schema head is `20260911_0006`. Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revision `20260911_0006_download_snapshots.py` adds nullable snapshots without backfilling. Revisions `0001`–`0005` remain untouched. A downgrade to `0005` drops snapshot columns and their values, but preserves event rows; upgrading again leaves those historical values unknown. Back up before any downgrade. From `backend`:
 
 ```powershell
 python -m alembic upgrade head

@@ -6,6 +6,7 @@ import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-rout
 import { AppLayout } from '@/layouts/AppLayout'
 
 const AdminCatalogPage = lazy(() => import('@/pages/AdminCatalogPage').then((module) => ({ default: module.AdminCatalogPage })))
+const AdminUsersPage = lazy(() => import('@/pages/AdminUsersPage').then((module) => ({ default: module.AdminUsersPage })))
 const AccessDeniedPage = lazy(() => import('@/pages/AccessDeniedPage').then((module) => ({ default: module.AccessDeniedPage })))
 const AdminReviewDetailPage = lazy(() => import('@/pages/AdminReviewDetailPage').then((module) => ({ default: module.AdminReviewDetailPage })))
 const AdminReviewQueuePage = lazy(() => import('@/pages/AdminReviewQueuePage').then((module) => ({ default: module.AdminReviewQueuePage })))
@@ -57,6 +58,7 @@ export default function App() {
           </Route>
           <Route element={<RoleRoute allowedRoles={['admin']} />}>
             <Route path="/admin/catalog" element={<AdminCatalogPage />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/admin/reviews" element={<AdminReviewQueuePage />} />
             <Route path="/admin/reviews/:resourceId" element={<AdminReviewDetailPage />} />
           </Route>
