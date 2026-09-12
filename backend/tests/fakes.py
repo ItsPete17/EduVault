@@ -36,6 +36,7 @@ from app.repositories.analytics import (
     ResourceEngagementMetrics,
 )
 from app.repositories.view_history import ViewHistoryEntry
+from app.services.resource_access import can_access_resource
 
 
 class InMemoryUserRepository:
@@ -152,7 +153,7 @@ class InMemoryResourceRepository:
         self.next_id = 1
         self.file_repository: InMemoryResourceFileRepository | None = None
 
-    def get_by_id(self, resource_id: int) -> Resource | None:
+    def get_by_id(self, resource_id: int, *, lock: bool = False) -> Resource | None:
         resource = self.resources.get(resource_id)
         return self._hydrate(resource) if resource else None
 
@@ -162,10 +163,11 @@ class InMemoryResourceRepository:
         *,
         public_only: bool = False,
         uploader_id: int | None = None,
+        viewer: User | None = None,
     ) -> tuple[list[Resource], int]:
         items = list(self.resources.values())
         if public_only:
-            items = [item for item in items if item.status == ResourceStatus.APPROVED]
+            items = [item for item in items if can_access_resource(item, viewer, approved_only=True)]
         elif query.status is not None:
             items = [item for item in items if item.status == query.status]
         if uploader_id is not None:
@@ -256,6 +258,7 @@ class InMemoryResourceRepository:
         return counts
 
     def _hydrate(self, resource: Resource) -> Resource:
+        resource.visibility = resource.visibility or "public"
         resource.category = self.catalog.categories[resource.category_id]
         resource.subject = self.catalog.subjects[resource.subject_id]
         resource.uploader = self.users.users[resource.uploader_id]

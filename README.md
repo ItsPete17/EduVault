@@ -1,8 +1,8 @@
 # EduVault
 
-EduVault is a university Digital Learning Resource Management System. Phase 9 adds safe download-time history snapshots, conservative administrator account management, frontend automated regression tests, and repeatable PostgreSQL release validation to the Phase 1–8 learning-resource workflow and security hardening.
+EduVault is a university Digital Learning Resource Management System. Phase 10 adds term-based classes, multiple instructors, enrollment, course-private materials, schedules, announcements, educational Q&A, in-app notifications, and scoped engagement oversight while preserving the Phase 1–9 resource workflow and security controls.
 
-The project intentionally remains a focused modular monolith. Video streaming, notifications, comments, ratings, messaging, recommendations, cloud storage, and antivirus integration are outside the current scope.
+The project remains a focused React → REST/FastAPI → PostgreSQL modular monolith with private local storage. Video streaming, email/push delivery, social comments/ratings, private messaging, AI, cloud storage, grades, attendance, and assessment/submission workflows remain outside scope.
 
 ## Technology stack
 
@@ -13,7 +13,7 @@ The project intentionally remains a focused modular monolith. Video streaming, n
 | Database | PostgreSQL with Psycopg 3 |
 | Storage | Private local backend directory behind a replaceable storage service |
 
-## Implemented features — Phases 1–8
+## Implemented features — Phases 1–10
 
 - Responsive landing, dashboard, library, login, registration, resource detail, lecturer, and admin catalog routes
 - Light, dark, and system themes with the existing EduVault visual identity
@@ -51,7 +51,11 @@ The project intentionally remains a focused modular monolith. Video streaming, n
 - Idempotent catalog seed command and safe interactive administrator/lecturer bootstrap commands
 - Administrator user search, role/status filters, pagination, account details, activation, and safe Student/Lecturer role changes
 - Download-time snapshots with approved-only current navigation and snapshot-only history search
-- Backend isolated and PostgreSQL regression suites, plus 37 frontend component/integration tests
+- Backend isolated and PostgreSQL regression suites, plus Vitest/Testing Library frontend regression tests
+- Academic terms and paginated My Classes / Admin Class Management with multiple instructors, secure rotating codes, pending/active/removed enrollment, and retained historical classes
+- PUBLIC / COURSE resource audiences, multi-class sharing without file duplication, re-review on audience changes, and centralized access-loss handling
+- Weekly institutional-timezone schedules, cancellations/time/room overrides, announcements, scoped educational questions/replies, and in-app notifications
+- Current-cohort course metrics, distinct-student counts, and instructor/Admin-only paginated seen/not-seen and downloaded/not-downloaded reports
 
 Production pages contain no mock resource or analytics data. Test fixtures remain isolated under `backend/tests` and `frontend/tests`.
 
@@ -77,7 +81,7 @@ EduVault/
 │   ├── schemas/           # Validated request and response models
 │   ├── scripts/           # Bootstrap, seed, isolated validation, and timing tools
 │   └── services/          # Authentication, catalog, resource, and storage rules
-├── backend/migrations/    # Alembic revisions 0001 through 0006
+├── backend/migrations/    # Alembic revisions 0001 through 0007
 ├── backend/tests/         # Isolated API tests and PostgreSQL integration tests
 ├── frontend/tests/        # Vitest + Testing Library regression tests
 └── docs/                  # Specification, roadmap, database, and API reference
@@ -214,7 +218,7 @@ npm run lint
 npm run build
 ```
 
-Phase 7 introduced `React.lazy` and `Suspense` at route boundaries. The Phase 6 baseline placed `545.80 kB` in one initial JavaScript entry and triggered Vite's 500 kB warning. Phase 9 keeps the shared entry near `376 kB`, creates separate page/feature chunks including User Management, and emits no chunk-size warning without changing the threshold.
+Phase 7 introduced `React.lazy` and `Suspense` at route boundaries. The Phase 6 baseline placed `545.80 kB` in one initial JavaScript entry and triggered Vite's 500 kB warning. Phase 10 retains separate class, resource, and administration route/feature chunks and stays below the unchanged 500 kB chunk-warning threshold. See the current validation section below.
 
 Frontend tests use Vitest, React Testing Library, user-event, jest-dom, and jsdom as development-only dependencies. `npm test` starts watch mode; `npm run test:run` type-checks test sources and runs once. The suite covers role guards, expired/inactive sessions, safe errors, library/saved flows, review/file validation, history privacy, PDF Blob cleanup, and account-management safety. DOM tests do not replace browser/device testing.
 
@@ -233,7 +237,7 @@ For the complete automated PostgreSQL release check, run from `backend`:
 .\.venv\Scripts\python.exe -m app.scripts.validate_release
 ```
 
-This requires `APP_ENV=development` or `test`, a reachable PostgreSQL server, and `CREATEDB` permission. It creates its own randomly named test database and temporary private storage, checks empty migration through `20260911_0006`, schema drift, legacy-history preservation, a `0006 -> 0005 -> 0006` round trip, all backend tests (including six PostgreSQL tests), catalog seed idempotency, real FastAPI startup, OpenAPI, health, and readiness. It removes only its generated database/storage afterward; it never migrates the existing development database or reuses `TEST_DATABASE_URL`. Give a dedicated test role these permissions if the application role does not have them; production application roles should not need `CREATEDB`.
+This requires `APP_ENV=development` or `test`, a reachable PostgreSQL server, and `CREATEDB` permission. It creates its own randomly named test database and temporary private storage, checks empty migration through `20260912_0007`, schema drift, legacy-history preservation, Phase 9 snapshot/file/review/save/view preservation, previous/head round trips, protected downgrade refusal, all backend tests (including the dedicated course PostgreSQL suite), catalog seed idempotency, real FastAPI startup, OpenAPI, health, and readiness. It removes only its generated database/storage afterward; it never migrates the existing development database or reuses `TEST_DATABASE_URL`. Give a dedicated test role these permissions if the application role does not have them; production application roles should not need `CREATEDB`.
 
 For repeatable read-only development timings against an already running local API:
 
@@ -243,7 +247,7 @@ For repeatable read-only development timings against an already running local AP
 
 The loopback-only tool measures health, readiness, search, and pagination, reporting status codes plus minimum/median/p95/maximum milliseconds. It performs no upload, authenticated mutation, or load test. Record dataset size, hardware, sample count, and cold/warm state alongside results; localhost results are not a production SLA. Streaming tests generate bounded temporary data around a 2 MiB test limit without changing the 100 MB default.
 
-Latest Phase 9 automated validation: **293 backend tests passed** (287 isolated + six PostgreSQL tests), **37 frontend tests passed**, lint/build/compile/import/dependency checks passed, and migrations/bootstrap/startup/readiness passed on a fresh disposable PostgreSQL database. The JavaScript entry was **375.96 kB / 124.40 kB gzip**, with no Vite chunk warning. Five-request localhost medians were health **0.925 ms**, readiness **1.617 ms**, search **3.958 ms**, and pagination **3.093 ms**; these used an empty resource catalogue with five seeded categories/subjects, not a representative loaded dataset. A pre-existing Windows pytest cache-path conflict emitted one non-failing `PytestCacheWarning`; `python -m pytest -p no:cacheprovider` runs without writing that cache. Manual/browser checklist items have not been marked passed.
+Historical Phase 9 baseline (superseded by the Phase 10 validation below): **293 backend tests passed** (287 isolated + six PostgreSQL tests), **37 frontend tests passed**, lint/build/compile/import/dependency checks passed, and migrations/bootstrap/startup/readiness passed on a fresh disposable PostgreSQL database. The JavaScript entry was **375.96 kB / 124.40 kB gzip**, with no Vite chunk warning. Five-request localhost medians were health **0.925 ms**, readiness **1.617 ms**, search **3.958 ms**, and pagination **3.093 ms**; these used an empty resource catalogue with five seeded categories/subjects, not a representative loaded dataset. A pre-existing Windows pytest cache-path conflict emitted one non-failing `PytestCacheWarning`; `python -m pytest -p no:cacheprovider` runs without writing that cache. Manual/browser checklist items have not been marked passed.
 
 ## Phase 9 history and account policies
 
@@ -316,7 +320,7 @@ Point a separate validation environment at `eduvault_restore` and `D:\EduVaultRe
 - Files use local private storage rather than S3-compatible object storage.
 - File signatures and containers are validated, but no antivirus or malware-scanning service is integrated.
 - Inline preview is PDF-only. DOC, DOCX, PPT, PPTX, ZIP, and MP4 remain authorized downloads.
-- MP4 streaming, document conversion, email/push notifications, comments, ratings, messaging, recommendations, social login, and password recovery are not implemented.
+- MP4 streaming, document conversion, email/push notifications, social comments, ratings, direct messaging, recommendations, social login, and password recovery are not implemented. In-app notifications and educational resource Q&A are implemented.
 - Rate limiting and JSON application logging are process-local; distributed infrastructure is intentionally outside this project's scope.
 - Browser-based final regression remains a manual release step using [docs/FINAL_TEST_CHECKLIST.md](docs/FINAL_TEST_CHECKLIST.md).
 
@@ -337,3 +341,58 @@ Point a separate validation environment at `eduvault_restore` and `D:\EduVaultRe
 - [Development roadmap](docs/ROADMAP.md)
 - [Database design](docs/DATABASE.md)
 - [API reference](docs/API.md)
+
+## Phase 10 — Course and teaching workspace
+
+Subject remains the catalog discipline; Course is a specific offering in an Academic Term. Course identity is unique by term, normalized code, and normalized section. Administrators manage terms and instructor assignments; a Lecturer creating a class automatically becomes its instructor. Multiple lecturers can teach one class. Enrollments retain pending, active, and removed rows; removing an instructor disables the assignment rather than deleting it.
+
+Students use `/classes` and `/classes/join`; lecturers use `/classes`; administrators use `/admin/courses` and `/admin/terms`. The class hub at `/classes/:courseId` contains approved resources, schedules, announcements, and resource questions. Only its instructors/Admin receive roster, settings, and named engagement controls. All roles have self-scoped `/notifications`. New routes are lazy-loaded and use real API data.
+
+### Audience, lifecycle, and privacy
+
+Existing resources migrate to `public`. Approved public metadata remains anonymously browsable; attachment bytes still require authentication. A `course` resource requires 1–50 associated courses. Students need active enrollment in at least one associated course; assigned instructors, the lecturer owner, and Admin have the documented access exceptions. Approval does not make course-only content public.
+
+The shared backend policy covers library/search, detail, file metadata, authenticated preview/download, saves/status, view recording/history, current download-history navigation, Q&A, and notification links. Changing audience or course associations is a material resubmission to pending, preserving immutable review events and download snapshots. A shared resource/file is not duplicated per class.
+
+Enrollment removal immediately revokes current private access; saved relationships and historical events remain. Download history displays safe download-time snapshots, with unavailable current links after access loss. View history does not reveal newly inaccessible current metadata. Archived classes retain authorized historical reads but reject normal teaching writes; only Admin reactivates them.
+
+### Teaching operations
+
+Enrollment modes are `open_with_code`, `approval_required`, and `closed`. Authenticated Students can join with a random, unique 12-character hexadecimal code; only instructors/Admin see or rotate it. Instructors/Admin can directly enroll active Students by email, approve/reject requests, and remove/re-enroll students.
+
+Weekly schedules use institutional wall times, date ranges within the term, and Monday=0 through Sunday=6. A one-off override cancels or changes an actual occurrence's time/location. Announcements support pinning and archival. Resource Q&A supports chronological replies, author edits, instructor/Admin resolution and soft moderation. Course-only discussions require a specific associated course, preventing cross-section conversations from leaking through a shared resource. There is no private messaging.
+
+In-app notifications are written transactionally with enrollment, announcement, review, and discussion events. Text is generic and safe; current target authorization is rechecked when listing links. Read state is self-scoped. Email/push delivery is not implemented.
+
+### Configuration and bounded queries
+
+New environment settings are documented in `backend/.env.example`: `APP_TIMEZONE` (development default `Asia/Ho_Chi_Minh`, explicitly required in staging/production), `JOIN_RATE_LIMIT_REQUESTS`, `QUESTION_RATE_LIMIT_REQUESTS`, and `COURSE_RATE_LIMIT_WINDOW_SECONDS`. Defaults allow 10 join attempts and 20 question/reply posts per 60 seconds. Like existing limits, these are process-local, reset on restart, and do not coordinate multiple instances. `tzdata` supplies portable IANA timezone data, including Windows.
+
+Lists are paginated, with at most 100 rows per page. Each class has at most 100 active weekly rules. Upcoming expansion covers at most 31 days, 500 matching rules, and 100 returned sessions. Class cards use one bounded upcoming feed and seven-day aggregate activity; a timetable link remains available when a class's next session is outside that feed. Some selector option lists are bounded to their first 100 results.
+
+Course analytics aggregate in PostgreSQL over current active Student accounts with active enrollment and currently approved course resources. Unique counts use DISTINCT users, not event totals. Seen/not-seen and downloaded/not-downloaded use the same current cohort denominator. Historical events are not enrollment-time or originating-course snapshots: a shared resource event may count in each currently eligible class. Global Lecturer analytics remain uploader-scoped aggregates; named students are available only to the specific class's instructors/Admin.
+
+### Upgrade and validation
+
+The development database was not altered by release validation. Before running Phase 10 against an existing development database, activate the backend environment and run:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m alembic check
+python -m uvicorn app.main:app --reload
+```
+
+For automated release verification, from `backend` run `python -m app.scripts.validate_release`. It creates a new random PostgreSQL database and temporary private storage, checks empty bootstrap, legacy and populated-data preservation, protected downgrade and re-upgrade, full tests, startup, OpenAPI, liveness, and readiness, then removes only its own temporary fixtures. Never point destructive migration tests at the development database. From `frontend`, run `npm run test:run`, `npm run lint`, and `npm run build`.
+
+Manual browser/device acceptance remains separate from automated DOM/API tests. Use the unchecked Phase 10 sections in `docs/FINAL_TEST_CHECKLIST.md`. No deployment, report diagrams, screenshots, academic prose, or out-of-scope LMS features were added.
+
+### Current automated verification — Phase 10
+
+Final release validation passed **402 backend tests**: 317 isolated tests plus **85 PostgreSQL cases** (79 Phase 10 and six previous integration tests). Frontend validation passed **59 tests** across six files, lint, and TypeScript/Vite production build. Python compileall, pip check, all 20 model-table mappings, and generation of OpenAPI with 65 paths passed.
+
+The final JavaScript entry is **332.88 kB / 108.16 kB gzip**, below the unchanged 500 kB warning threshold; the lazy class detail chunk is **24.74 kB / 6.09 kB gzip**. Shared API code is 48.08 kB / 18.27 kB gzip. Route-level splitting is retained.
+
+The disposable PostgreSQL run passed revisions 0001–0007 from empty, alembic check, preservation of all nine prior tables, legacy unknown and populated download snapshots, latest downgrade/re-upgrade, refused unsafe downgrade, catalog seed idempotency, FastAPI startup/OpenAPI, /health, and /ready. Its temporary database and private storage were cleaned up; normal development data was not migrated or modified by this validation.
+
+Supported Windows Computer Use and browser-control initialization both failed before UI observation with `windows sandbox failed: helper_unknown_error: setup refresh had errors`. No unsupported workaround was used. Browser workflows, responsive visual acceptance, and real-device checks remain **unverified**, with all manual checklist items intentionally unchecked.

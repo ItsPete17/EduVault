@@ -5,6 +5,7 @@ from app.models.user import User
 from app.repositories.resource import ResourceRepository
 from app.repositories.saved_resource import SavedResourceRepository
 from app.schemas.engagement import EngagementQuery
+from app.services.resource_access import can_access_resource
 
 
 class SavedResourceService:
@@ -18,7 +19,7 @@ class SavedResourceService:
 
     def save(self, user: User, resource_id: int) -> SavedResource:
         resource = self.resources.get_by_id(resource_id)
-        if resource is None or resource.status != ResourceStatus.APPROVED:
+        if resource is None or not can_access_resource(resource, user, approved_only=True):
             raise NotFoundError("Resource not found")
         if self.saved_resources.get_for_user(user.id, resource_id) is not None:
             raise ConflictError("This resource is already saved.")

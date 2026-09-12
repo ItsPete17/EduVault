@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import ResourceStatus
@@ -16,11 +16,13 @@ if TYPE_CHECKING:
     from app.models.saved_resource import SavedResource
     from app.models.subject import Subject
     from app.models.user import User
+    from app.models.course import Course
 
 
 class Resource(TimestampMixin, Base):
     __tablename__ = "resources"
     __table_args__ = (
+        CheckConstraint("visibility IN ('public', 'course')", name="resource_visibility"),
         Index("ix_resources_status_created_at", "status", "created_at"),
         Index("ix_resources_status_updated_at", "status", "updated_at"),
         Index("ix_resources_uploader_created_at", "uploader_id", "created_at"),
@@ -29,6 +31,8 @@ class Resource(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(220), index=True)
     description: Mapped[str | None] = mapped_column(Text)
+    visibility: Mapped[str] = mapped_column(String(20), default="public", server_default="public", index=True)
+    courses: Mapped[list["Course"]] = relationship(secondary="resource_courses", back_populates="resources")
     uploader_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     category_id: Mapped[int] = mapped_column(
         ForeignKey("categories.id", ondelete="RESTRICT"), index=True

@@ -1,4 +1,6 @@
 from app.db.base_class import Base
+from app.models.course import AcademicTerm, Course, CourseInstructor, CourseEnrollment, ResourceCourse
+from app.models.teaching import CourseSchedule, CourseScheduleOverride, CourseAnnouncement, ResourceQuestion, ResourceQuestionReply, Notification
 from app.models.category import Category
 from app.models.download_history import DownloadHistory
 from app.models.resource import Resource

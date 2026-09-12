@@ -1,5 +1,9 @@
 import { AlertCircle, FileClock, LoaderCircle } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { ResourceAudience } from '@/components/courses/resource-audience'
+import { courseApi } from '@/services/courses'
+import type { Course, Page } from '@/types/course'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,6 +34,20 @@ export function ResourceMetadataForm({
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [params] = useSearchParams()
+  const initialCourse = Number(params.get('courseId'))
+  const [visibility, setVisibility] = useState<'public' | 'course'>(resource?.visibility || (initialCourse > 0 ? 'course' : 'public'))
+  const [courseIds, setCourseIds] = useState<number[]>(initialCourse > 0 && !resource ? [initialCourse] : [])
+  const [audienceLoading, setAudienceLoading] = useState(resource?.visibility === 'course')
+  const [audienceError, setAudienceError] = useState<string | null>(null)
+  useEffect(() => {
+    if (resource?.visibility !== 'course') return
+    let active = true
+    courseApi.get<Page<Course>>(`/courses?resource_id=${resource.id}&manage=true&size=100`).then((result) => {
+      if (active) setCourseIds(result.items.map((course) => course.id))
+    }).catch((failure: Error) => { if (active) setAudienceError(failure.message) }).finally(() => { if (active) setAudienceLoading(false) })
+    return () => { active = false }
+  }, [resource?.id, resource?.visibility])
 
   useEffect(() => {
     let active = true
@@ -58,6 +76,8 @@ export function ResourceMetadataForm({
         description: description.trim() || null,
         categoryId: Number(categoryId),
         subjectId: Number(subjectId),
+        visibility,
+        courseIds,
       })
     } finally {
       setSubmitting(false)
@@ -78,10 +98,10 @@ export function ResourceMetadataForm({
           <p className="mt-1 text-xs leading-5 text-muted-foreground">Describe the learning material clearly so students can find it later.</p>
         </div>
 
-        {(error || catalogError) && (
+        {(error || catalogError || audienceError) && (
           <div className="mt-5 flex items-start gap-3 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p>{error || catalogError}</p>
+            <p>{error || catalogError || audienceError}</p>
           </div>
         )}
 
@@ -122,8 +142,9 @@ export function ResourceMetadataForm({
           </div>
         </div>
 
+        <div className="mt-6"><ResourceAudience visibility={visibility} courseIds={courseIds} onChange={(value, ids) => { setVisibility(value); setCourseIds(ids) }} /></div>
         <div className="mt-7 flex justify-end border-t border-border pt-5">
-          <Button type="submit" disabled={submitting || catalogEmpty || Boolean(catalogError)}>
+          <Button type="submit" disabled={submitting || catalogEmpty || Boolean(catalogError) || audienceLoading || Boolean(audienceError) || (visibility === 'course' && courseIds.length === 0)}>
             {submitting && <LoaderCircle className="animate-spin" aria-hidden="true" />}
             {submitting ? 'Saving…' : submitLabel}
           </Button>

@@ -101,3 +101,23 @@ Status key: `[x]` complete, `[~]` in progress, `[ ]` planned.
 - [ ] Complete the manual browser/device release checklist; automated DOM/API tests are not manual browser evidence
 
 No Phase 1–8 feature was intentionally removed. Academic prose, formal use cases, report diagrams, wireframes, screenshots/captions, testing chapters, and references remain deferred. Prepare those from the stable application after manual release verification; no such artifacts are delivered in Phase 9.
+
+## Phase 10 — Course and teaching ecosystem
+
+- [x] Academic terms, term-specific classes, multiple Admin-assigned instructors, and Lecturer creation with automatic instructor assignment
+- [x] Persistent enrollments, three enrollment modes, secure rotating join codes, direct enrollment, approval/rejection, removal and re-enrollment
+- [x] PUBLIC/COURSE audiences and many-to-many associations with material-change re-review and centralized access enforcement
+- [x] Course-aware library/search, saves, file access, history navigation, and privacy after enrollment loss
+- [x] My Classes, Admin class/term management, class hubs, rosters, settings, and dashboard teaching summaries
+- [x] Institutional-timezone weekly schedules and validated one-off changes/cancellations
+- [x] Announcements, class-scoped resource Q&A/replies/resolution/soft moderation, and transactional self-scoped notifications
+- [x] SQL current-cohort metrics, distinct-student counts, and instructor/Admin-only named engagement
+- [x] Additive 0007 migration, legacy/populated-data preservation, downgrade guard, and isolated PostgreSQL lifecycle coverage
+- [x] Frontend interaction/authorization tests, lazy routes, lint, build, and technical documentation
+- [ ] User-run manual browser/device acceptance, including new course workflows and Phase 1–9 regression
+
+No Git history operation, deployment, production demo data, or formal academic-report artifact is part of this phase. The normal development database must be upgraded explicitly before using the new backend routes.
+
+## Recommended Phase 11
+
+First stabilize Phase 10 through the manual checklist on real browsers and representative class sizes, including keyboard/mobile/theme checks and concurrent-operation review. Resolve acceptance defects before expanding scope. A separately approved next development phase can add email verification/password recovery and session revocation, then a reviewed lecturer-application workflow. External email, OAuth, cloud storage/deployment, AI/RAG, and broader LMS features are not silently included.

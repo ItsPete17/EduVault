@@ -27,6 +27,9 @@ class MemoryAdminUsers:
     def owned_count(self, user_id):
         return self.counts.get(user_id, 0)
 
+    def course_role_conflict(self, user_id, new_role):
+        return False
+
     def save(self, user):
         user.updated_at = datetime.now(timezone.utc)
         return user

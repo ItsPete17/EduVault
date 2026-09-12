@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.resource import Resource
 from app.models.user import User
+from app.models.course import CourseEnrollment, CourseInstructor
 from app.schemas.admin_user import AdminUserQuery, AdminUserRead
 from app.schemas.user import UserRead
 
@@ -17,6 +18,7 @@ class AdminUserRepository(Protocol):
     def list_users(self, query: AdminUserQuery) -> tuple[list[AdminUserRead], int]: ...
     def get(self, user_id: int, *, lock: bool = False) -> User | None: ...
     def owned_count(self, user_id: int) -> int: ...
+    def course_role_conflict(self, user_id: int, new_role: str) -> bool: ...
     def save(self, user: User) -> User: ...
 
 
@@ -57,6 +59,13 @@ class SQLAlchemyAdminUserRepository:
 
     def owned_count(self, user_id: int) -> int:
         return self.db.scalar(select(func.count(Resource.id)).where(Resource.uploader_id == user_id)) or 0
+
+    def course_role_conflict(self, user_id: int, new_role: str) -> bool:
+        if new_role == "student":
+            return bool(self.db.scalar(select(CourseInstructor.id).where(
+                CourseInstructor.user_id == user_id, CourseInstructor.is_active.is_(True)).limit(1)))
+        return bool(self.db.scalar(select(CourseEnrollment.id).where(
+            CourseEnrollment.user_id == user_id, CourseEnrollment.status.in_(["active", "pending"])).limit(1)))
 
     def save(self, user: User) -> User:
         try:

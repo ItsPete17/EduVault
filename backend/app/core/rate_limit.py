@@ -91,3 +91,13 @@ def enforce_upload_rate_limit(request: Request) -> None:
         requests=settings.upload_rate_limit_requests,
         window_seconds=settings.upload_rate_limit_window_seconds,
     )
+
+
+def enforce_join_rate_limit(request: Request) -> None:
+    _enforce(request, scope="course-join", requests=settings.join_rate_limit_requests,
+             window_seconds=settings.course_rate_limit_window_seconds)
+
+
+def enforce_question_rate_limit(request: Request) -> None:
+    _enforce(request, scope="course-question", requests=settings.question_rate_limit_requests,
+             window_seconds=settings.course_rate_limit_window_seconds)

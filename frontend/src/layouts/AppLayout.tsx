@@ -12,11 +12,14 @@ import {
   SquarePlus,
   X,
   UsersRound,
+  BookOpen,
+  CalendarDays,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { BrandLogo } from '@/components/brand-logo'
+import { NotificationBell } from '@/components/courses/notification-bell'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/auth-context'
@@ -31,6 +34,8 @@ const roleNavigation = {
     { label: 'Create Resource', to: '/resources/new', icon: SquarePlus },
   ],
   admin: [
+    { label: 'Class Management', to: '/admin/courses', icon: BookOpen },
+    { label: 'Academic Terms', to: '/admin/terms', icon: CalendarDays },
     { label: 'Review Queue', to: '/admin/reviews', icon: ClipboardCheck },
     { label: 'Catalog Management', to: '/admin/catalog', icon: ShieldCheck },
     { label: 'User Management', to: '/admin/users', icon: UsersRound },
@@ -88,6 +93,7 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
   const primaryNavigation = user
     ? [
         { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
+        ...(user.role !== 'admin' ? [{ label: 'My Classes', to: '/classes', icon: BookOpen }] : []),
         { label: 'Library', to: '/library', icon: Search },
         { label: 'Saved Resources', to: '/saved-resources', icon: Bookmark },
         { label: 'Activity History', to: '/download-history', icon: History },
@@ -97,7 +103,7 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
   return (
     <div className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground">
       <div className="flex h-11 items-center px-2"><BrandLogo inverse /></div>
-      <nav className="mt-6 space-y-1" aria-label="Workspace navigation">
+      <nav className="my-6 min-h-0 flex-1 space-y-1 overflow-y-auto" aria-label="Workspace navigation">
         <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-muted">Workspace</p>
         {primaryNavigation.map(({ label, to, icon: Icon }) => (
           <NavLink
@@ -158,6 +164,12 @@ export function AppLayout() {
   const firstName = user?.fullName.split(' ')[0]
   const pageCopy = location.pathname === '/library'
     ? { title: 'Resource Library', description: 'Discover approved learning materials.' }
+    : location.pathname.startsWith('/classes') || location.pathname === '/admin/courses'
+      ? { title: 'Classes', description: 'Resources, teaching and learning together.' }
+    : location.pathname === '/notifications'
+      ? { title: 'Notifications', description: 'Updates from your learning workspace.' }
+    : location.pathname === '/admin/terms'
+      ? { title: 'Academic Terms', description: 'Manage the institutional teaching calendar.' }
     : location.pathname === '/download-history'
       ? { title: 'Activity History', description: 'Review your personal views and file transfers.' }
     : location.pathname === '/saved-resources'
@@ -251,6 +263,7 @@ export function AppLayout() {
               <Search className="size-4" aria-hidden="true" /> Search resources
             </Link>
             <ThemeToggle />
+            {user && <NotificationBell key={user.id} />}
             {user ? (
               <span className="ml-1 grid size-9 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground lg:hidden">{initials(user.fullName)}</span>
             ) : (

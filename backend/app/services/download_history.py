@@ -4,6 +4,7 @@ from app.models.resource import Resource
 from app.models.resource_file import ResourceFile
 from app.models.user import User
 from app.repositories.download_history import DownloadHistoryRepository
+from app.services.resource_access import accessible_resource_ids
 from app.schemas.download_history import (
     DownloadHistoryQuery, DownloadHistoryRead, DownloadSnapshot,
     DownloadResourceSummary, DownloadFileSummary,
@@ -39,10 +40,11 @@ class DownloadHistoryService:
         self, user: User, query: DownloadHistoryQuery
     ) -> tuple[list[DownloadHistoryRead], int]:
         rows, total = self.history.list_for_user(user.id, query)
+        accessible = accessible_resource_ids((row.resource for row in rows), user, approved_only=True)
         items = []
         for row in rows:
-            # History navigation is approved-only, even for privileged users.
-            available = row.resource.status == ResourceStatus.APPROVED
+            # Approval and current audience access are both required.
+            available = row.resource_id in accessible
             snapshot = None
             if row.resource_title_snapshot is not None:
                 snapshot = DownloadSnapshot(

@@ -8,6 +8,8 @@ from app.core.enums import EngagementSort, ResourceStatus
 from app.core.exceptions import ConflictError, EngagementPersistenceError
 from app.models.resource import Resource
 from app.models.saved_resource import SavedResource
+from app.models.user import User
+from app.services.resource_access import resource_access_condition
 from app.schemas.engagement import EngagementQuery
 
 
@@ -73,7 +75,7 @@ class SQLAlchemySavedResourceRepository:
     ) -> tuple[list[SavedResource], int]:
         conditions = [
             SavedResource.user_id == user_id,
-            Resource.status == ResourceStatus.APPROVED,
+            resource_access_condition(self.db.get(User, user_id), approved_only=True),
         ]
         if query.search:
             escaped = (
@@ -118,7 +120,7 @@ class SQLAlchemySavedResourceRepository:
                 .where(
                     SavedResource.user_id == user_id,
                     SavedResource.resource_id.in_(resource_ids),
-                    Resource.status == ResourceStatus.APPROVED,
+                    resource_access_condition(self.db.get(User, user_id), approved_only=True),
                 )
                 .order_by(SavedResource.resource_id)
             )

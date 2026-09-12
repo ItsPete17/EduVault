@@ -24,6 +24,7 @@ export type CatalogSummary = Pick<Category, 'id' | 'name' | 'slug'>
 export type SubjectSummary = Pick<Subject, 'id' | 'name' | 'code'>
 
 export type LearningResource = {
+  visibility?: 'public' | 'course'
   id: number
   title: string
   description: string | null
@@ -48,6 +49,8 @@ export type ResourcePage = {
 }
 
 export type ResourceQuery = {
+  visibility?: 'public' | 'course'
+  courseId?: number
   search?: string
   categoryId?: number
   subjectId?: number
@@ -58,6 +61,8 @@ export type ResourceQuery = {
 }
 
 export type ResourceInput = {
+  visibility?: 'public' | 'course'
+  courseIds?: number[]
   title: string
   description: string | null
   categoryId: number

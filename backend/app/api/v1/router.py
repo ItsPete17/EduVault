@@ -5,6 +5,8 @@ from app.api.v1.endpoints import (
     admin_users,
     auth,
     categories,
+    courses,
+    teaching,
     download_history,
     health,
     resource_files,
@@ -16,6 +18,8 @@ from app.api.v1.endpoints import (
 )
 
 api_router = APIRouter()
+api_router.include_router(teaching.router, tags=["Teaching workspace"])
+api_router.include_router(courses.router, tags=["Courses and academic terms"])
 api_router.include_router(admin_users.router, tags=["Account administration"])
 api_router.include_router(health.router, tags=["Health"])
 api_router.include_router(auth.router, tags=["Authentication"])

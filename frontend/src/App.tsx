@@ -6,6 +6,11 @@ import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-rout
 import { AppLayout } from '@/layouts/AppLayout'
 
 const AdminCatalogPage = lazy(() => import('@/pages/AdminCatalogPage').then((module) => ({ default: module.AdminCatalogPage })))
+const ClassesPage = lazy(() => import('@/pages/ClassesPage').then((module) => ({ default: module.ClassesPage })))
+const CourseDetailPage = lazy(() => import('@/pages/CourseDetailPage').then((module) => ({ default: module.CourseDetailPage })))
+const NotificationsPage = lazy(() => import('@/pages/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
+const JoinClassPage = lazy(() => import('@/pages/JoinClassPage').then((module) => ({ default: module.JoinClassPage })))
+const AdminTermsPage = lazy(() => import('@/pages/AdminTermsPage').then((module) => ({ default: module.AdminTermsPage })))
 const AdminUsersPage = lazy(() => import('@/pages/AdminUsersPage').then((module) => ({ default: module.AdminUsersPage })))
 const AccessDeniedPage = lazy(() => import('@/pages/AccessDeniedPage').then((module) => ({ default: module.AccessDeniedPage })))
 const AdminReviewDetailPage = lazy(() => import('@/pages/AdminReviewDetailPage').then((module) => ({ default: module.AdminReviewDetailPage })))
@@ -46,6 +51,12 @@ export default function App() {
         <Route path="/resources/:resourceId" element={<ResourceDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/classes" element={<ClassesPage />} />
+          <Route path="/classes/:courseId" element={<CourseDetailPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route element={<RoleRoute allowedRoles={['student']} />}>
+            <Route path="/classes/join" element={<JoinClassPage />} />
+          </Route>
           <Route path="/access-denied" element={<AccessDeniedPage />} />
           <Route path="/download-history" element={<DownloadHistoryPage />} />
           <Route path="/saved-resources" element={<SavedResourcesPage />} />
@@ -58,6 +69,8 @@ export default function App() {
           </Route>
           <Route element={<RoleRoute allowedRoles={['admin']} />}>
             <Route path="/admin/catalog" element={<AdminCatalogPage />} />
+            <Route path="/admin/courses" element={<ClassesPage />} />
+            <Route path="/admin/terms" element={<AdminTermsPage />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/admin/reviews" element={<AdminReviewQueuePage />} />
             <Route path="/admin/reviews/:resourceId" element={<AdminReviewDetailPage />} />

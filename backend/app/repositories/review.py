@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.exceptions import ReviewPersistenceError
 from app.models.resource import Resource
 from app.models.resource_review import ResourceReview
+from app.repositories.notification import notify_resource_approval
 
 
 class ReviewRepository(Protocol):
@@ -25,7 +26,7 @@ class SQLAlchemyReviewRepository:
 
     def get_resource_for_update(self, resource_id: int) -> Resource | None:
         return self.db.scalar(
-            select(Resource).where(Resource.id == resource_id).with_for_update()
+            select(Resource).where(Resource.id == resource_id).with_for_update().execution_options(populate_existing=True)
         )
 
     def list_for_resource(self, resource_id: int) -> list[ResourceReview]:
@@ -44,6 +45,7 @@ class SQLAlchemyReviewRepository:
         self.db.add(resource)
         self.db.add(review)
         try:
+            notify_resource_approval(self.db, resource, review)
             self.db.commit()
         except SQLAlchemyError as exc:
             self.db.rollback()

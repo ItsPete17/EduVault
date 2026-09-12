@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
@@ -52,15 +52,20 @@ def make_query(
 def list_public_resources(
     resources: Annotated[ResourceRepository, Depends(get_resource_repository)],
     catalog: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+    current_user: Annotated[User | None, Depends(get_optional_current_user)],
     search: str | None = Query(default=None, max_length=200),
     category_id: int | None = Query(default=None, gt=0),
     subject_id: int | None = Query(default=None, gt=0),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=12, ge=1, le=100),
     sort: ResourceSort = ResourceSort.NEWEST,
+    course_id: int | None = Query(default=None, gt=0),
+    visibility: Literal["public", "course"] | None = None,
 ) -> ResourcePage:
     query = make_query(search, category_id, subject_id, None, page, size, sort)
-    items, total = ResourceService(resources, catalog).list_public(query)
+    query.course_id = course_id
+    query.visibility = visibility
+    items, total = ResourceService(resources, catalog).list_public(query, current_user)
     return ResourcePage.create(items, page=page, size=size, total=total)
 
 

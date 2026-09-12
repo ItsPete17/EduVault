@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
+import { CourseDashboard } from '@/components/courses/course-dashboard'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/auth-context'
@@ -215,6 +216,7 @@ export function DashboardPage() {
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm font-medium text-primary">{today}</p><h2 className="mt-1 text-2xl font-bold tracking-[-0.03em] text-foreground sm:text-3xl">Welcome back, {firstName}.</h2><p className="mt-2 text-sm text-muted-foreground">Real resource and engagement signals for your role.</p></div><Button asChild><Link to={user?.role === 'admin' ? '/admin/reviews' : user?.role === 'lecturer' ? '/resources/new' : '/library'}>{user?.role === 'admin' ? <ClipboardCheck aria-hidden="true" /> : user?.role === 'lecturer' ? <SquarePlus aria-hidden="true" /> : <Search aria-hidden="true" />} {user?.role === 'admin' ? 'Open review queue' : user?.role === 'lecturer' ? 'Create resource' : 'Browse resources'}</Link></Button></section>
 
       <StatGrid stats={stats} loading={loading} />
+      <CourseDashboard />
       {error && (
         <div className="flex flex-col justify-between gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger sm:flex-row sm:items-center" role="alert">
           <span className="flex items-start gap-3"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {error}</span>

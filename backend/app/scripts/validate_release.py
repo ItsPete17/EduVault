@@ -20,6 +20,7 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import settings
 from app.scripts.benchmark_smoke import measure
+from app.scripts.validate_course_migration import validate_course_migration
 
 
 def stop_server(child: subprocess.Popen) -> None:
@@ -35,8 +36,8 @@ def stop_server(child: subprocess.Popen) -> None:
 def main() -> None:
     if settings.app_env not in {"development", "test"}:
         raise SystemExit("Release validation requires development/test configuration")
-    name = "eduvault_phase9_test_" + uuid4().hex
-    if not re.fullmatch(r"eduvault_phase9_test_[0-9a-f]{32}", name):
+    name = "eduvault_phase10_test_" + uuid4().hex
+    if not re.fullmatch(r"eduvault_phase10_test_[0-9a-f]{32}", name):
         raise SystemExit("Invalid disposable database name")
     base = make_url(settings.database_url)
     target = base.set(database=name)
@@ -46,13 +47,17 @@ def main() -> None:
     created = False
     secret = secrets.token_urlsafe(40)
 
-    def run(arguments, environment):
+    def run(arguments, environment, expected_failure=False):
         result = subprocess.run([sys.executable, *arguments], env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace")
         output = result.stdout + result.stderr
         for private in (database_url, settings.database_url, base.password, secret):
             if private:
                 output = output.replace(private, "[redacted]")
         print(output, end="", flush=True)
+        if expected_failure:
+            if not result.returncode:
+                raise RuntimeError("Unsafe downgrade unexpectedly succeeded")
+            return
         if result.returncode:
             raise RuntimeError("Validation subprocess failed: " + " ".join(arguments))
 
@@ -62,7 +67,7 @@ def main() -> None:
         created = True
         print("Created a new isolated PostgreSQL test database", flush=True)
         with ExitStack() as cleanup:
-            storage = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="eduvault_phase9_storage_"))
+            storage = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="eduvault_phase10_storage_"))
             env = {**os.environ, "DATABASE_URL": database_url, "APP_ENV": "test", "SECRET_KEY": secret, "STORAGE_PATH": storage, "PYTHONIOENCODING": "utf-8"}
             env.pop("TEST_DATABASE_URL", None)
             run(["-m", "alembic", "upgrade", "head"], env)
@@ -82,8 +87,9 @@ def main() -> None:
             run(["-m", "alembic", "downgrade", "20260819_0005"], env)
             run(["-m", "alembic", "upgrade", "head"], env)
             run(["-m", "alembic", "check"], env)
+            validate_course_migration(isolated, run, env, user_id, resource_id)
             with isolated.begin() as connection:
-                assert connection.execute(text("SELECT count(*) FROM download_history")).scalar_one() == 1
+                assert connection.execute(text("SELECT count(*) FROM download_history")).scalar_one() == 2
                 # Remove only fixtures created above, in this new disposable DB.
                 connection.execute(text("DELETE FROM resources WHERE id=:id"), {"id": resource_id})
                 connection.execute(text("DELETE FROM users WHERE id=:id"), {"id": user_id})
@@ -91,7 +97,7 @@ def main() -> None:
                 connection.execute(text("DELETE FROM subjects WHERE id=:id"), {"id": subject_id})
             print("Empty upgrade, legacy preservation, and latest/previous/latest round trip passed", flush=True)
             test_env = {**env, "DATABASE_URL": settings.database_url, "TEST_DATABASE_URL": database_url}
-            run(["-m", "pytest"], test_env)
+            run(["-m", "pytest", "-p", "no:cacheprovider"], test_env)
             run(["-m", "app.scripts.seed_catalog"], env)
             run(["-m", "app.scripts.seed_catalog"], env)
             with socket.socket() as sock:
@@ -116,6 +122,8 @@ def main() -> None:
                 assert client.get(root + "/api/v1/health").json()["status"] == "ok"
                 specification = client.get(root + "/openapi.json").json()
                 assert "/api/v1/admin/users/{user_id}" in specification["paths"]
+                assert "/api/v1/courses/{course_id}/resources/{resource_id}/engagement" in specification["paths"]
+                assert "/api/v1/notifications" in specification["paths"]
                 assert client.get(root + "/api/v1/admin/users").status_code == 401
                 import json
                 timings = measure(client, root + "/api/v1", 5)

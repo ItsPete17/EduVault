@@ -23,6 +23,7 @@ from app.repositories.resource import ResourceRepository
 from app.repositories.resource_file import ResourceFileRepository
 from app.services.file_validation import FileValidator, clean_original_filename, extension_for
 from app.services.storage import StorageService
+from app.services.resource_access import can_access_resource, require_course_resource_mutation
 
 
 logger = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ class ResourceFileService:
         filename: str | None,
         declared_mime: str | None,
     ) -> ResourceFile:
-        resource = self._get_resource(resource_id)
+        resource = self._get_resource(resource_id, lock=True)
         self._require_mutation_access(resource, user, action="attach files to")
 
         original_filename = clean_original_filename(filename)
@@ -137,7 +138,7 @@ class ResourceFileService:
         return AttachmentDownload(resource=resource, attachment=attachment, stream=stream)
 
     def delete(self, user: User, resource_id: int, file_id: int) -> None:
-        resource = self._get_resource(resource_id)
+        resource = self._get_resource(resource_id, lock=True)
         self._require_mutation_access(resource, user, action="delete files from")
         attachment = self._get_attachment(resource_id, file_id)
 
@@ -166,8 +167,8 @@ class ResourceFileService:
                     quarantined_key,
                 )
 
-    def _get_resource(self, resource_id: int) -> Resource:
-        resource = self.resources.get_by_id(resource_id)
+    def _get_resource(self, resource_id: int, *, lock=False) -> Resource:
+        resource = self.resources.get_by_id(resource_id, lock=lock)
         if resource is None:
             raise NotFoundError("Resource not found")
         return resource
@@ -180,30 +181,21 @@ class ResourceFileService:
 
     @staticmethod
     def _require_list_access(resource: Resource, viewer: User | None) -> None:
-        if resource.status == ResourceStatus.APPROVED:
-            return
-        if viewer and viewer.role == UserRole.ADMIN:
-            return
-        if viewer and viewer.role == UserRole.LECTURER and resource.uploader_id == viewer.id:
+        if can_access_resource(resource, viewer):
             return
         raise NotFoundError("Resource not found")
 
     @staticmethod
     def _require_download_access(resource: Resource, user: User) -> None:
-        if user.role == UserRole.ADMIN:
-            return
-        if resource.status == ResourceStatus.APPROVED:
-            return
-        if (
-            user.role == UserRole.LECTURER
-            and resource.uploader_id == user.id
-            and resource.status in {ResourceStatus.PENDING, ResourceStatus.REJECTED}
+        if can_access_resource(resource, user) and (
+            resource.status != ResourceStatus.ARCHIVED or user.role == UserRole.ADMIN
         ):
             return
         raise NotFoundError("Attachment not found.")
 
     @staticmethod
     def _require_mutation_access(resource: Resource, user: User, *, action: str) -> None:
+        require_course_resource_mutation(resource, user)
         if resource.status == ResourceStatus.ARCHIVED:
             raise ConflictError("This resource is archived and cannot be modified.")
         if user.role == UserRole.ADMIN:

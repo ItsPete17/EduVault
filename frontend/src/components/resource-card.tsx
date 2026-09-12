@@ -25,10 +25,12 @@ export function ResourceCard({
   resource,
   view = 'grid',
   showStatus = false,
+  courseId,
 }: {
   resource: LearningResource
   view?: 'grid' | 'list'
   showStatus?: boolean
+  courseId?: number
 }) {
 
   return (
@@ -46,6 +48,7 @@ export function ResourceCard({
       <div className={cn('min-w-0', view === 'grid' ? 'mt-4 flex-1' : 'flex-1')}>
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Badge tone="primary">{resource.subject.code}</Badge>
+          {resource.visibility === 'course' && <Badge tone="warning">Course-only</Badge>}
           <span className="text-[11px] font-medium text-muted-foreground">{resource.category.name}</span>
           {view === 'list' && showStatus && <Badge tone={statusTone[resource.status]} className="capitalize">{resource.status}</Badge>}
         </div>
@@ -62,7 +65,7 @@ export function ResourceCard({
           <p className="text-xs font-semibold text-card-foreground">{resource.subject.name}</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">Metadata record</p>
         </div>
-        <Button asChild variant="secondary" size="sm"><Link to={`/resources/${resource.id}`}>View <ArrowRight aria-hidden="true" /></Link></Button>
+        <Button asChild variant="secondary" size="sm"><Link to={`/resources/${resource.id}${courseId ? `?courseId=${courseId}` : ''}`}>View <ArrowRight aria-hidden="true" /></Link></Button>
       </div>
     </article>
   )

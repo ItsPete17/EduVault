@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { AttachmentManager } from '@/components/attachment-manager'
+import { ResourceDiscussion } from '@/components/courses/course-questions'
 import { ReviewHistory } from '@/components/review-history'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -57,6 +58,8 @@ export function ResourceDetailPage() {
     }
     let active = true
     setLoading(true)
+    setResource(null)
+    setError(null)
     getResource(id)
       .then((item) => {
         if (active) setResource(item)
@@ -155,6 +158,7 @@ export function ResourceDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="primary">{resource.subject.code}</Badge>
                 <Badge>{resource.category.name}</Badge>
+                {resource.visibility === 'course' && <Badge tone="warning">Course-only</Badge>}
                 {canSeeStatus && <Badge tone={statusTone[resource.status]} className="capitalize">{resource.status}</Badge>}
               </div>
               <h2 className="mt-4 text-2xl font-bold leading-tight tracking-[-0.035em] text-card-foreground sm:text-3xl">{resource.title}</h2>
@@ -195,6 +199,7 @@ export function ResourceDetailPage() {
             }}
           />
           {canManage && <ReviewHistory resourceId={resource.id} />}
+          {user && <ResourceDiscussion key={resource.id} resource={resource} />}
         </div>
 
         <aside className="space-y-4">

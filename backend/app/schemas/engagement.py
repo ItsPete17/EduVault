@@ -30,6 +30,12 @@ class EngagementResourceSummary(BaseModel):
     title: str
     description: str | None
     status: ResourceStatus
+    visibility: str = "public"
+
+    @field_validator("visibility", mode="before")
+    @classmethod
+    def existing_public(cls, value):
+        return value or "public"
     category: CategorySummary
     subject: SubjectSummary
     uploader: UploaderSummary

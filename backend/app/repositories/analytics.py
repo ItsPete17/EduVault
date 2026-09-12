@@ -11,6 +11,7 @@ from app.models.resource import Resource
 from app.models.resource_view_history import ResourceViewHistory
 from app.models.saved_resource import SavedResource
 from app.models.user import User
+from app.services.resource_access import resource_access_condition
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,7 @@ class SQLAlchemyAnalyticsRepository:
             .join(SavedResource.resource)
             .where(
                 SavedResource.user_id == user_id,
-                Resource.status == ResourceStatus.APPROVED,
+                resource_access_condition(self.db.get(User, user_id), approved_only=True),
             )
         ) or 0
         total_downloads, downloads_this_month = self.db.execute(

@@ -11,6 +11,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { ResourceCard } from '@/components/resource-card'
+import { useAuth } from '@/features/auth/auth-context'
+import { useCourseData } from '@/hooks/use-course-data'
+import type { Course, Page } from '@/types/course'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -28,6 +31,8 @@ function positiveNumber(value: string | null, fallback: number): number {
 }
 
 export function LibraryPage() {
+  const { user } = useAuth()
+  const courses = useCourseData<Page<Course>>(user ? '/courses?size=100' : null)
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState(searchParams.get('search') ?? '')
   const [view, setView] = useState<'grid' | 'list'>('grid')
@@ -42,6 +47,9 @@ export function LibraryPage() {
   const queryString = searchParams.toString()
 
   const categoryId = positiveNumber(searchParams.get('category'), 0)
+  const courseId = positiveNumber(searchParams.get('course'), 0)
+  const audience = searchParams.get('audience')
+  const visibility = audience === 'public' || audience === 'course' ? audience : undefined
   const subjectId = positiveNumber(searchParams.get('subject'), 0)
   const page = positiveNumber(searchParams.get('page'), 1)
   const sort = (searchParams.get('sort') as ResourceSort | null) ?? 'newest'
@@ -82,6 +90,8 @@ export function LibraryPage() {
     getResources({
       search: searchTerm,
       categoryId: categoryId || undefined,
+      visibility,
+      courseId: courseId || undefined,
       subjectId: subjectId || undefined,
       page,
       size: 12,
@@ -97,7 +107,7 @@ export function LibraryPage() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [categoryId, page, queryString, retry, searchTerm, sort, subjectId])
+  }, [categoryId, courseId, visibility, page, queryString, retry, searchTerm, sort, subjectId, user?.id])
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams)
@@ -107,7 +117,7 @@ export function LibraryPage() {
     setSearchParams(next)
   }
 
-  const hasFilters = Boolean(query || categoryId || subjectId || sort !== 'newest')
+  const hasFilters = Boolean(query || categoryId || subjectId || courseId || visibility || sort !== 'newest')
   const clearFilters = () => {
     setQuery('')
     setSearchParams(new URLSearchParams(), { replace: true })
@@ -132,6 +142,7 @@ export function LibraryPage() {
           </div>
         </div>
 
+        {user && <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="grid gap-2 text-sm font-medium">Audience<select className={selectClassName} value={visibility || ''} onChange={(event) => setParam('audience', event.target.value)}><option value="">All accessible resources</option><option value="public">Public library</option><option value="course">My course materials</option></select></label><label className="grid gap-2 text-sm font-medium">Class<select className={selectClassName} value={courseId || ''} onChange={(event) => setParam('course', event.target.value)}><option value="">All my classes</option>{courses.data?.items.filter((course) => course.canManage || course.enrollmentStatus === 'active').map((course) => <option key={course.id} value={course.id}>{course.title} · {course.section}</option>)}</select></label></div>}
         <div className="relative mt-6">
           <label htmlFor="library-search" className="sr-only">Search learning resources</label>
           <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -201,7 +212,7 @@ export function LibraryPage() {
       ) : data && data.items.length > 0 ? (
         <>
           <div className={cn('mt-4', view === 'grid' ? 'grid gap-4 sm:grid-cols-2 2xl:grid-cols-3' : 'space-y-3')}>
-            {data.items.map((resource) => <ResourceCard key={resource.id} resource={resource} view={view} />)}
+            {data.items.map((resource) => <ResourceCard key={resource.id} resource={resource} view={view} courseId={courseId || undefined} />)}
           </div>
           {data.pages > 1 && (
             <nav className="mt-6 flex items-center justify-between rounded-xl border border-border bg-card p-3 shadow-sm" aria-label="Resource pagination">

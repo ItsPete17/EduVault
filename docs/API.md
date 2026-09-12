@@ -529,3 +529,96 @@ python -m app.scripts.create_lecturer --full-name "Taylor Lecturer" --email "lec
 ```
 
 The development-only approval helper described in the README is environment-guarded, requires an administrator, and delegates to the same atomic review service. The UI and HTTP review route are the standard workflow.
+
+## Phase 10 — Course and teaching API
+
+All paths below are relative to `/api/v1` and require a current active authenticated account. JSON and query fields use snake_case; the frontend course service maps them to camelCase. Collection responses normally use `{items, page, size, total, pages}`, with `page >= 1`, `size=20` by default (maximum 100), and optional trimmed `search` (maximum 200 characters). Schedule rule/session endpoints return bounded arrays.
+
+### Terms, courses, and membership
+
+| Method / path | Contract and authorization |
+| --- | --- |
+| GET /academic-terms | Authenticated paginated/searchable term catalog, including inactive historical terms. |
+| POST /academic-terms; PUT /academic-terms/{id} | Admin only. Full body: name, code, start_date, end_date, is_active. Code normalized uppercase; start < end. Referenced term dates cannot change. No term delete route. |
+| GET /courses | Self-authorized classes; Admin can see all. Filters: academic_term_id, subject_id, instructor_id, resource_id, status, manage, search, page, size. Pending Students see safe request cards only; resource_id cannot discover inaccessible associations. |
+| POST /courses | Lecturer/Admin. subject_id, academic_term_id, code, section, title, optional description and enrollment_mode (default closed). Lecturer creator is automatically an instructor. Server owns join_code, created_by and state. |
+| GET /courses/{id} | Current member/instructor/Admin; pending/removed Students cannot open the workspace. |
+| PATCH /courses/{id} | Instructors may change description/enrollment_mode. Admin may also change title/code/section/status. Subject/term remain fixed after creation. Archived class accepts only Admin's exact status=active reactivation before other edits. |
+| POST /courses/{id}/join-code | Current instructor/Admin, active class. Rotates and returns join_code; previous value ceases to work. |
+| POST /courses/join | Student only; body join_code. Returns course_id and status (active or pending). Codes are trimmed, uppercased, and hyphens removed. Invalid/closed/archived code returns safe 404. |
+| POST /courses/{id}/instructors | Admin only, body user_id of active Lecturer. |
+| DELETE /courses/{id}/instructors/{user_id} | Admin only; deactivates preserved assignment. Returns current course detail. |
+| GET /courses/{id}/students | Instructor/Admin only. Paginated roster; optional pending/active/removed status and name/email search. No Student roster route. |
+| POST /courses/{id}/students | Instructor/Admin, active class. Body email of active Student; direct active enrollment. |
+| PATCH /courses/{id}/students/{user_id} | Instructor/Admin, active class. Body status=active or removed; approves/re-enrolls or rejects/removes without deleting the relationship. |
+| GET /courses/summary | Self-scoped dashboard aggregates; Admin additionally receives active_terms and courses_by_term. Students receive no peers' identities. |
+
+Course identity is unique within `(academic_term_id, code, section)`; code/section normalize uppercase. States are `active`/`archived`; modes are `open_with_code`/`approval_required`/`closed`. Join codes are 12 uppercase hexadecimal characters from 48 random bits, unique in PostgreSQL. They are not authentication credentials and appear only in manager DTOs. Enrollment states are `pending`/`active`/`removed`; duplicate active/pending membership returns 409.
+
+CourseRead contains safe course fields, nested term/subject, instructor id/name/is_active, caller enrollment_status, can_manage, and manager-only join_code. Counts include resource_count and manager operational counts (active_student_count, pending_enrollment_count, unresolved_question_count, recent_views/recent_downloads over seven days). Non-manager DTOs suppress manager counts. Dates and creator/ownership are server-controlled. Instructor relationships do not grant global Lecturer or Admin authority.
+
+### Resource visibility additions
+
+Existing resource create/update bodies accept `visibility: "public" | "course"` and `course_ids: number[]`. COURSE requires 1–50 distinct authorized course IDs; PUBLIC cannot have course associations. Lecturer changes require current instruction of associated active classes; owner/Admin resource lifecycle rules still apply. Resource reads contain visibility, but do not expose an unfiltered association list. Use authorized `GET /courses?resource_id={id}` for the caller's eligible contexts.
+
+Library `GET /resources` adds `visibility` and `course_id` filters while retaining existing catalog/search/sort/pagination. Anonymous users get only approved PUBLIC metadata. Authenticated users also receive currently accessible approved COURSE resources, deduplicated across eligible classes. File metadata, preview, download, saves/status, view operations/history, current snapshot-history navigation, and direct detail URLs use the same policy.
+
+Audience/association changes return reviewed resources to pending and clear current review fields without rewriting decision history or snapshots. Inaccessible saved entries are omitted; download snapshots remain historical but current links become unavailable. Course enrollment never exposes pending/rejected resources to normal Students. Private file operations remain authenticated, with no JWT in a preview URL and no preview-generated download event.
+
+### Schedules and overrides
+
+| Method / path | Contract |
+| --- | --- |
+| GET /courses/{id}/schedules | Current authorized members; bounded weekly rules. |
+| POST /courses/{id}/schedules; PUT /courses/{id}/schedules/{schedule_id} | Active class instructor/Admin; full ScheduleInput below. |
+| DELETE /courses/{id}/schedules/{schedule_id} | Active class instructor/Admin; disables rule, 204. |
+| PUT /courses/{id}/schedules/{schedule_id}/override | Active class instructor/Admin; upserts one dated override. |
+| GET /courses/{id}/schedule | Authorized class sessions; optional start_date and days (default 14, maximum 31). Archived class history remains readable. |
+| GET /courses/upcoming | Authorized active-class sessions; start_date, days (default 7, maximum 31), limit (default 20, maximum 100). |
+
+ScheduleInput: `day_of_week` (Monday=0 through Sunday=6), `start_time`, `end_time` (local wall times without offsets), `location`, `effective_start_date`, `effective_end_date`. Start time must precede end time; date range must fit the course term. Maximum 100 active rules per class.
+
+OverrideInput: `date`, `status: "cancelled" | "changed"`, optional `replacement_start_time`, `replacement_end_time`, `replacement_location`, `note`. Replacement times must be a valid pair. A changed occurrence needs a time or location change; its date must match an actual weekly occurrence. SessionRead includes schedule_id/course_id/course_title/date, starts_at/ends_at with offsets, timezone, location, scheduled/changed/cancelled status, and note. Default upcoming skips ended occurrences today; explicitly requested dates permit historical queries. Expansion is capped at 500 matching rules and 100 sessions; oversize rule sets return a controlled conflict.
+
+### Announcements and resource Q&A
+
+| Method / path | Contract |
+| --- | --- |
+| GET /courses/announcements | Paginated current authorized active-class announcement feed. |
+| GET /courses/{id}/announcements | Current class member/instructor/Admin; pinned first, then recent; search/page/size. |
+| POST /courses/{id}/announcements; PUT /courses/{id}/announcements/{announcement_id} | Active class instructor/Admin; title, body, is_pinned. |
+| DELETE /courses/{id}/announcements/{announcement_id} | Active class instructor/Admin; archives, 204. |
+| GET /resources/{id}/questions | Current resource authorization plus course context; search/page/size/status/unanswered/course_id. |
+| GET /courses/{id}/questions | Authorized questions on current approved class resources, same filters. |
+| GET /courses/attention | Instructor/Admin unanswered/unresolved attention feed scoped to their active classes; same question filters. |
+| POST /resources/{id}/questions | Current approved-resource access and active class when applicable; title, body, course_id. Returns created question id. |
+| PUT /questions/{id} | Author edit of own open visible question; title/body, 204. |
+| PATCH /questions/{id} | Authorized moderator; non-null status (open/resolved), is_pinned, and/or is_hidden; 204. |
+| GET /questions/{id}/replies | Same resource/context authorization; paginated chronological replies. |
+| POST /questions/{id}/replies | Same approved-resource/context and active-class write checks; body; returns reply id. |
+| PUT /replies/{id} | Authorized author edit; body, 204. |
+| DELETE /replies/{id} | Authorized author/moderator soft removal, 204; authorship/history retained. |
+
+PUBLIC questions use null course_id. COURSE questions require a specific currently associated course and current course access, even when the resource is shared with another eligible class. Moving audience does not transplant or disclose old discussion contexts. QuestionRead contains resource_id, course_id, title/body, status, pin/hidden flags, safe author id/name/role, reply_count, caller can_edit/can_moderate flags, and timestamps. Hidden reply bodies are suppressed. Public-resource moderation belongs to owner/Admin; course-context moderation belongs to that course's instructors/Admin. Archived classes reject normal discussion writes. There is no private direct messaging.
+
+### Notifications
+
+`GET /notifications` supports page/size and `unread_only` (the shared search parameter is not used by this list); `GET /notifications/unread-count` returns count. `PATCH /notifications/{id}/read` and `POST /notifications/read-all` are self-scoped, idempotent, and return 204. Another user's notification cannot be marked.
+
+NotificationRead: id, type, generic safe title/message, target_url (nullable), available, read_at, created_at. Target URLs are server-generated internal paths, with current course/resource target authorization checked in a bounded batch; opening discussion still enforces its specific question context. Revocation preserves the notification but disables its target. Notifications are transactional with the educational event; no email, push delivery, arbitrary user messages, or private content snapshots are included.
+
+### Course analytics and named engagement
+
+`GET /courses/{id}/analytics` returns active_students, resource_count, total_views, unique_student_viewers, total_downloads, unique_student_downloaders, views_this_month, downloads_this_month, unresolved_question_count, announcement_count, top_views, top_downloads, denominator, and activity_scope. Ranked lists contain up to five resource_id/title/count rows.
+
+`GET /courses/{id}/analytics/resources` is searchable/paginated and returns per-resource totals, active_students, unique_student_viewers, not_viewed, unique_student_downloaders, and not_downloaded.
+
+`GET /courses/{id}/resources/{resource_id}/engagement` is a searchable/paginated named report with optional status `viewed`, `not_viewed`, `downloaded`, or `not_downloaded`. Safe fields: user_id, full_name, email, view_count, download_count, last_viewed_at, last_downloaded_at. This requires the course's current instructor or Admin and a currently approved COURSE resource associated with that class. Students and unrelated Lecturers cannot access it.
+
+All aggregation is SQL over current active Student accounts and active enrollment. Unique users use DISTINCT; not-seen/not-downloaded is the current denominator minus unique users. Repeated events increase total counts but not unique counts. Archived class metrics remain historical reads for eligible managers. Current-cohort historical activity is not an originating-course snapshot; a shared resource may contribute to each currently eligible class. Global lecturer reports remain aggregate and uploader-scoped.
+
+### Errors and controls
+
+Authentication failures retain existing 401 behavior. Role-only forbidden operations return 403; unknown/inaccessible class/resource/context generally returns safe 404; duplicate state, archived teaching writes, invalid target-account state, and lifecycle conflicts return 409; malformed/extra server-owned input fields and invalid ranges return 422. Join attempts and question/reply posting reuse process-local rate limiting with 429 and Retry-After. Settings: JOIN_RATE_LIMIT_REQUESTS, QUESTION_RATE_LIMIT_REQUESTS, COURSE_RATE_LIMIT_WINDOW_SECONDS. APP_TIMEZONE must be a valid IANA zone and explicitly configured outside development/test.
+
+Protected requests reload current User role/active state. Course assignments/enrollments block incompatible role changes under the same User row lock as account management. Administrator accounts remain read-only in normal account APIs and CLI-created only. Existing safe errors, request IDs, security headers, private storage, immutable snapshots/reviews, and authentication/upload limits remain in force.

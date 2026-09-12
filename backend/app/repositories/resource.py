@@ -10,6 +10,8 @@ from app.core.exceptions import ConflictError, ForbiddenError
 from app.models.user import User
 from app.models.resource import Resource
 from app.models.resource_file import ResourceFile
+from app.models.course import Course, ResourceCourse
+from app.services.resource_access import course_access_condition, resource_access_condition
 from app.schemas.resource import ResourceListQuery
 from app.schemas.review import ReviewQueueQuery
 
@@ -21,16 +23,18 @@ class ResourceQueueEntry:
 
 
 class ResourceRepository(Protocol):
-    def get_by_id(self, resource_id: int) -> Resource | None: ...
+    def get_by_id(self, resource_id: int, *, lock: bool = False) -> Resource | None: ...
     def list_resources(
         self,
         query: ResourceListQuery,
         *,
         public_only: bool = False,
         uploader_id: int | None = None,
+        viewer: User | None = None,
     ) -> tuple[list[Resource], int]: ...
     def create(self, resource: Resource) -> Resource: ...
     def save(self, resource: Resource) -> Resource: ...
+    def set_audience(self, resource: Resource, user: User, visibility: str, course_ids: list[int] | None) -> bool: ...
     def list_review_queue(
         self, query: ReviewQueueQuery
     ) -> tuple[list[ResourceQueueEntry], int]: ...
@@ -49,12 +53,15 @@ class SQLAlchemyResourceRepository:
             joinedload(Resource.uploader),
         )
 
-    def get_by_id(self, resource_id: int) -> Resource | None:
-        return self.db.scalar(
-            select(Resource)
+    def get_by_id(self, resource_id: int, *, lock: bool = False) -> Resource | None:
+        statement = (select(Resource)
             .options(*self._loading_options())
             .where(Resource.id == resource_id)
+            .execution_options(populate_existing=True)
         )
+        if lock:
+            statement = statement.with_for_update(of=Resource)
+        return self.db.scalar(statement)
 
     @staticmethod
     def _search_condition(search: str | None) -> object | None:
@@ -83,14 +90,23 @@ class SQLAlchemyResourceRepository:
         *,
         public_only: bool = False,
         uploader_id: int | None = None,
+        viewer: User | None = None,
     ) -> tuple[list[Resource], int]:
         conditions = []
         if public_only:
-            conditions.append(Resource.status == ResourceStatus.APPROVED)
+            conditions.append(resource_access_condition(viewer, approved_only=True))
         elif query.status is not None:
             conditions.append(Resource.status == query.status)
         if uploader_id is not None:
             conditions.append(Resource.uploader_id == uploader_id)
+        if query.visibility is not None:
+            conditions.append(Resource.visibility == query.visibility)
+        if query.course_id is not None:
+            conditions.append(select(ResourceCourse.resource_id).where(
+                ResourceCourse.resource_id == Resource.id,
+                ResourceCourse.course_id == query.course_id,
+                course_access_condition(viewer, ResourceCourse.course_id),
+            ).exists())
         if query.category_id is not None:
             conditions.append(Resource.category_id == query.category_id)
         if query.subject_id is not None:
@@ -168,11 +184,33 @@ class SQLAlchemyResourceRepository:
             counts[resource_status] = int(count)
         return counts
 
+    def set_audience(self, resource: Resource, user: User, visibility: str, course_ids: list[int] | None) -> bool:
+        previous = sorted(course.id for course in resource.courses)
+        ids = sorted(set(course_ids if course_ids is not None else previous))
+        if visibility == "public":
+            if course_ids:
+                raise ConflictError("Public resources cannot have private course associations")
+            ids = []
+        elif not ids:
+            raise ConflictError("Course-only resources require at least one course")
+        courses = list(self.db.scalars(select(Course).where(Course.id.in_(ids)).order_by(Course.id).with_for_update()))
+        if len(courses) != len(ids):
+            raise ConflictError("One or more courses are unavailable")
+        if user.role != UserRole.ADMIN:
+            allowed = set(self.db.scalars(select(Course.id).where(Course.id.in_(ids), Course.status == "active", course_access_condition(user))))
+            if allowed != set(ids):
+                raise ForbiddenError("Only active courses you teach may receive this resource")
+        changed = (resource.visibility or "public") != visibility or previous != ids
+        resource.visibility = visibility
+        resource.courses = courses
+        return changed
+
     def create(self, resource: Resource) -> Resource:
         # Serialize creation against account demotion/deactivation. Re-read role
         # under the same user lock used by account administration.
-        uploader = self.db.scalar(select(User).where(User.id == resource.uploader_id)
-                                  .with_for_update().execution_options(populate_existing=True))
+        with self.db.no_autoflush:
+            uploader = self.db.scalar(select(User).where(User.id == resource.uploader_id)
+                                      .with_for_update().execution_options(populate_existing=True))
         if uploader is None or not uploader.is_active or uploader.role not in {UserRole.LECTURER, UserRole.ADMIN}:
             raise ForbiddenError("This account can no longer create resources")
         return self._save(resource)

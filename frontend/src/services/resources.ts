@@ -9,6 +9,7 @@ import type {
 } from '@/types/resource'
 
 export type ApiResource = {
+  visibility?: 'public' | 'course'
   id: number
   title: string
   description: string | null
@@ -30,6 +31,7 @@ type ApiResourcePage = {
 }
 
 export const mapResource = (item: ApiResource): LearningResource => ({
+  visibility: item.visibility ?? 'public',
   id: item.id,
   title: item.title,
   description: item.description,
@@ -45,6 +47,8 @@ export const mapResource = (item: ApiResource): LearningResource => ({
 function queryParams(query: ResourceQuery): Record<string, string | number> {
   const params: Record<string, string | number> = {}
   if (query.search) params.search = query.search
+  if (query.visibility) params.visibility = query.visibility
+  if (query.courseId) params.course_id = query.courseId
   if (query.categoryId) params.category_id = query.categoryId
   if (query.subjectId) params.subject_id = query.subjectId
   if (query.status) params.status = query.status
@@ -78,6 +82,8 @@ export async function getResource(id: number): Promise<LearningResource> {
 
 function inputPayload(input: ResourceInput) {
   return {
+    visibility: input.visibility,
+    course_ids: input.courseIds,
     title: input.title,
     description: input.description,
     category_id: input.categoryId,

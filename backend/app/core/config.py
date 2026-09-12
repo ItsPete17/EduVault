@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,10 @@ class Settings(BaseSettings):
     upload_rate_limit_requests: int = Field(default=30, ge=1, le=1000)
     upload_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
     log_level: str = "INFO"
+    app_timezone: str = "Asia/Ho_Chi_Minh"
+    join_rate_limit_requests: int = Field(default=10, ge=1, le=1000)
+    question_rate_limit_requests: int = Field(default=20, ge=1, le=1000)
+    course_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -39,6 +44,12 @@ class Settings(BaseSettings):
         if environment not in {"development", "test", "staging", "production"}:
             raise ValueError("APP_ENV must be development, test, staging, or production")
         self.app_env = environment
+        if environment in {"staging", "production"} and "app_timezone" not in self.model_fields_set:
+            raise ValueError("Set APP_TIMEZONE explicitly for staging and production")
+        try:
+            ZoneInfo(self.app_timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("APP_TIMEZONE must be a recognized IANA timezone") from None
 
         if not self.database_url.strip().casefold().startswith("postgresql"):
             raise ValueError("DATABASE_URL must be a PostgreSQL SQLAlchemy URL")

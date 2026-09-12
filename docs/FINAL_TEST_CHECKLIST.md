@@ -28,12 +28,12 @@ Use this checklist against a dedicated development or release-candidate environm
 - [ ] **DB-01 — Migrate an empty database**
   - **Precondition:** Empty dedicated PostgreSQL database.
   - **Steps:** Point `DATABASE_URL` to it; run `python -m alembic upgrade head`, `python -m alembic current`, and `python -m alembic check`.
-  - **Expected:** Revisions `0001` through `0006` apply; current revision is `20260911_0006`; no schema drift is reported.
+  - **Expected:** Revisions `0001` through `0007` apply; current revision is `20260912_0007`; no schema drift is reported.
   - **Notes:**
 - [ ] **DB-02 — Verify migration round trip**
   - **Precondition:** Disposable migrated database with no required data.
-  - **Steps:** Downgrade from `0006` to `0005`; upgrade to head again. Use generated legacy events only, because downgrading loses snapshot values.
-  - **Expected:** Snapshot columns are removed/recreated; event rows survive with unknown snapshots and no private backfill. Older migration files are unchanged.
+  - **Steps:** In the disposable database, first test `0007` to `0006` to head with generated PUBLIC fixtures; verify the downgrade refuses COURSE resources. Separately test `0006` to `0005` to head with generated legacy events only, because that downgrade loses snapshot values. Never perform either round trip against required development data.
+  - **Expected:** The latest round trip preserves all Phase 1–9 rows and blocks unsafe audience removal; the older snapshot round trip preserves events with unknown snapshots and no private backfill. Phase 10 records are dropped on an allowed 0007 downgrade. Older migration files are unchanged.
   - **Notes:**
 
 ## 3. Authentication
@@ -160,7 +160,7 @@ Use this checklist against a dedicated development or release-candidate environm
 - [ ] **LIB-01 — Approved-only privacy**
   - **Precondition:** Approved, pending, rejected, and archived resources exist.
   - **Steps:** Browse Library and request each detail anonymously.
-  - **Expected:** Only approved resources/list metadata are public; private states use a non-revealing 404-style response.
+  - **Expected:** Only APPROVED + PUBLIC resources/list metadata are anonymous-public. COURSE resources require current audience access; denied content uses non-revealing 404 responses.
   - **Notes:**
 - [ ] **LIB-02 — Empty/error states**
   - **Precondition:** Filters with no results; optionally stop backend.
@@ -413,3 +413,78 @@ Screenshot/log request ID:
 Severity:
 Notes:
 ```
+
+## Phase 10 manual acceptance — not yet executed
+
+Automated tests do not mark these entries passed. Use a migrated development database with explicit test users: Admin, instructors A/B, enrolled Student, pending Student, unrelated Student, and two separate classes plus one shared resource. Do not use real private student records for acceptance fixtures. Record browser/device, expected and actual results, and request IDs with the bug template above.
+
+### Terms, courses, and instructors
+
+- [ ] Admin creates/edits a term; invalid or equal dates and duplicate normalized codes fail clearly; inactive historical terms remain visible.
+- [ ] Admin creates a class with subject, term, code, section, and enrollment mode; duplicate term/code/section conflicts; changing referenced term dates or a class's subject/term is blocked.
+- [ ] Lecturer creates a class and becomes its instructor; Student creation/direct API attempts fail.
+- [ ] Admin assigns two active Lecturers, removes one, and verifies loss of management access. Unrelated Lecturers cannot self-assign or assign other instructors.
+- [ ] Admin class filters/search/pagination work across terms, subjects, instructors, and archived status; term management is inaccessible to non-Admins.
+- [ ] Inactive accounts lose old-token access; course relationships prevent incompatible Student/Lecturer role changes; Admin accounts remain read-only.
+
+### Enrollment and class lists
+
+- [ ] Only instructors/Admin can see/copy/rotate join codes; rotation invalidates the old code and normalized input works.
+- [ ] OPEN_WITH_CODE immediately enrolls an authenticated Student; APPROVAL_REQUIRED shows a safe pending request; CLOSED rejects self-enrollment.
+- [ ] Invalid/archived codes fail safely; repeated attempts eventually receive controlled 429 without breaking normal use.
+- [ ] Instructor approves and rejects pending requests; unauthorized classes cannot be managed through substituted IDs.
+- [ ] Direct enrollment by Student email accepts only an active Student, prevents active/pending duplicates, and surfaces validation/conflict errors.
+- [ ] Removal revokes class access; re-enrollment reuses the preserved relationship and restores eligible content.
+- [ ] Student My Classes shows active and pending states without join codes, roster data, or peers' engagement; pending users cannot enter the class hub.
+- [ ] Lecturer My Classes shows only taught classes, live resource/student/request/question counts, recent activity, next-session or timetable access, and working pagination.
+- [ ] Class dashboards show real API data and honest loading/error/empty states; no fabricated totals or announcements.
+
+### Resource audience and cross-class privacy
+
+- [ ] Old resources remain PUBLIC after migration; anonymous approved public metadata and authenticated file behavior are unchanged.
+- [ ] Lecturer creates COURSE content for taught classes only; empty/invalid/unrelated associations fail backend validation.
+- [ ] Admin approves COURSE content; enrolled Students can discover/open it, while anonymous/unrelated/pending/removed users cannot.
+- [ ] One resource serves two classes without duplicated files or duplicate library cards; resource filters retain category/subject/search/sort/pagination behavior.
+- [ ] PUBLIC↔COURSE and course-association changes require re-review and preserve previous immutable review events.
+- [ ] Exercise direct detail URL, file metadata, PDF preview, download, save/list/status, view recording, and both histories before and after enrollment removal.
+- [ ] After removal, saved/current view metadata is hidden, download snapshots remain safe, current links are unavailable, and inaccessible current titles cannot be used for history search.
+- [ ] Preview stays authenticated, inline, JWT-free in the URL, and creates no download event; explicit repeated downloads retain separate events.
+- [ ] Re-enrollment/re-approval restores current access without rewriting prior history.
+
+### Schedules and announcements
+
+- [ ] Instructor adds/edits/disables a weekly rule; term/date/time boundaries and weekday validation fail clearly when invalid.
+- [ ] Compare upcoming sessions in the configured institutional timezone, including local midnight versus UTC and an explicitly selected historical range.
+- [ ] Cancel one occurrence and change another's time/location; other weeks remain unchanged; a non-occurrence/out-of-rule date is rejected.
+- [ ] Student can read but not modify schedules; unrelated users cannot infer private class schedule details.
+- [ ] Instructor creates/edits/pins/archives an announcement; Student sees pinned/recent content and dashboard feed but has no write controls/API permission.
+- [ ] Announcements and schedule mutations preserve safe errors and busy states without duplicate submissions.
+
+### Resource questions and notifications
+
+- [ ] Eligible Student asks a resource question, edits their own open question, and replies; another student cannot edit it.
+- [ ] Instructor answers, resolves/reopens, pins, and soft-hides posts; retained authorship and hidden reply placeholders behave correctly.
+- [ ] Shared COURSE resource discussions stay isolated by explicit class context; forged resource/course/question/reply IDs cannot bypass access.
+- [ ] PUBLIC resource discussion uses no class context; audience changes do not reveal or transplant old private conversations.
+- [ ] Unanswered attention filters, pagination/search, read-only archived classes, and posting limits behave as documented.
+- [ ] Enrollment, announcement, review, and question/reply/resolution events create appropriate safe in-app notifications without cross-class duplicate fan-out.
+- [ ] Unread bell, unread-only list, individual read, and read-all work; another recipient's ID cannot be marked.
+- [ ] Removing access preserves generic notification history but disables current links; no join code/private text leaks through notifications.
+
+### Engagement, archiving, and regression
+
+- [ ] Instructor/Admin sees SQL-backed class totals, unique Students, monthly activity, resource engagement, and top resources.
+- [ ] Repeat views after suppression expires and downloads: total events increase; unique Students do not.
+- [ ] Seen/not-seen and downloaded/not-downloaded share the current active-enrollment denominator; named search/filter/pagination and last-activity fields are correct.
+- [ ] Removed/inactive students leave the denominator; re-enrollment can restore prior activity. Shared-resource attribution is explained and does not imply a historical originating course.
+- [ ] Student and unrelated Lecturer requests for rosters, course analytics, and named engagement fail even via direct API/forged tabs.
+- [ ] Global lecturer metrics remain uploader-scoped aggregate; Admin dashboard remains aggregate by default.
+- [ ] Admin archives a class: existing eligible approved-content reads work; joins, teaching writes, and normal Lecturer content additions fail; only Admin reactivates.
+- [ ] Repeat registration/login/logout, inactive JWT, Admin account protections, catalog, resource CRUD/upload/review, preview/download/saves/histories, and existing dashboards from the earlier checklist.
+- [ ] Exercise new pages at mobile/tablet/desktop widths in light/dark/system themes, keyboard-only focus, dialogs, long text, empty/error states, and slow/offline requests.
+
+### Automated evidence and browser limitation
+
+The latest automated release run passed 402 backend tests (317 isolated plus 85 PostgreSQL integration cases), 59 frontend tests, lint, and TypeScript/Vite build. Disposable PostgreSQL checks passed empty bootstrap, populated/legacy preservation, latest downgrade/re-upgrade, guarded unsafe downgrade, startup/OpenAPI, /health, and /ready. These results do not complete any checkbox above.
+
+Supported Windows browser-control initialization was attempted again with the updated Computer Use package. Both supported Node and browser entry points failed before UI observation with `windows sandbox failed: helper_unknown_error: setup refresh had errors`. No unsupported workaround was installed and no live browser workflow is claimed as manually verified.

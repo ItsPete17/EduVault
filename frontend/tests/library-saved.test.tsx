@@ -15,6 +15,7 @@ vi.mock('@/services/resources', () => ({ getResource: vi.fn(), getResources: vi.
 vi.mock('@/services/saved-resources', () => ({ getSavedResourceIds: vi.fn(), saveResource: vi.fn(), removeSavedResource: vi.fn() }))
 vi.mock('@/components/attachment-manager', () => ({ AttachmentManager: () => null }))
 vi.mock('@/components/review-history', () => ({ ReviewHistory: () => null }))
+vi.mock('@/services/courses', async (original) => ({ ...await original<typeof import('@/services/courses')>(), courseApi: { get: vi.fn().mockResolvedValue({ items: [], total: 0, pages: 0, page: 1, size: 20 }) } }))
 beforeEach(() => {
   vi.mocked(getCategories).mockResolvedValue([{ ...resource.category, description: null, createdAt: resource.createdAt }])
   vi.mocked(getSubjects).mockResolvedValue([{ ...resource.subject, description: null, createdAt: resource.createdAt }])
@@ -26,17 +27,17 @@ beforeEach(() => {
   vi.mocked(removeSavedResource).mockResolvedValue(undefined)
 })
 test('library presents loading and empty states', async () => {
-  render(<MemoryRouter><LibraryPage /></MemoryRouter>)
+  render(<AuthContext.Provider value={auth()}><MemoryRouter><LibraryPage /></MemoryRouter></AuthContext.Provider>)
   expect(screen.getByText(/Loading resources/)).toBeInTheDocument()
   expect(await screen.findByText('No resources match your current filters')).toBeInTheDocument()
 })
 test('library presents API errors', async () => {
   vi.mocked(getResources).mockRejectedValueOnce(new Error('Library unavailable'))
-  render(<MemoryRouter><LibraryPage /></MemoryRouter>)
+  render(<AuthContext.Provider value={auth()}><MemoryRouter><LibraryPage /></MemoryRouter></AuthContext.Provider>)
   expect(await screen.findByRole('alert')).toHaveTextContent('Library unavailable')
 })
 test('library search and filters reach the API and reset pagination', async () => {
-  render(<MemoryRouter initialEntries={['/library?page=3']}><LibraryPage /></MemoryRouter>)
+  render(<AuthContext.Provider value={auth()}><MemoryRouter initialEntries={['/library?page=3']}><LibraryPage /></MemoryRouter></AuthContext.Provider>)
   await waitFor(() => expect(screen.getByLabelText('Filter by category')).toBeEnabled())
   await userEvent.selectOptions(screen.getByLabelText('Filter by category'), '1')
   await userEvent.selectOptions(screen.getByLabelText('Filter by subject'), '1')

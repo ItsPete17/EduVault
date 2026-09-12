@@ -12,6 +12,7 @@ from app.models.resource import Resource
 from app.models.resource_view_history import ResourceViewHistory
 from app.models.user import User
 from app.schemas.engagement import EngagementQuery
+from app.services.resource_access import can_access_resource, resource_access_condition, accessible_resource_ids
 
 
 @dataclass(frozen=True)
@@ -45,21 +46,11 @@ class SQLAlchemyViewHistoryRepository:
 
     @staticmethod
     def _visible(resource: Resource, user: User) -> bool:
-        if resource.status == ResourceStatus.APPROVED:
-            return True
-        if user.role == UserRole.ADMIN:
-            return True
-        return user.role == UserRole.LECTURER and resource.uploader_id == user.id
+        return can_access_resource(resource, user)
 
     @staticmethod
     def _visibility_condition(user: User) -> object:
-        if user.role == UserRole.ADMIN:
-            return Resource.id.is_not(None)
-        if user.role == UserRole.LECTURER:
-            return (Resource.status == ResourceStatus.APPROVED) | (
-                Resource.uploader_id == user.id
-            )
-        return Resource.status == ResourceStatus.APPROVED
+        return resource_access_condition(user)
 
     def record_if_not_recent(
         self, view: ResourceViewHistory, cutoff: datetime
@@ -130,13 +121,14 @@ class SQLAlchemyViewHistoryRepository:
             .limit(query.size)
         )
         rows = list(self.db.scalars(statement))
+        accessible = accessible_resource_ids((row.resource for row in rows), user)
         return (
             [
                 ViewHistoryEntry(
                     id=row.id,
                     viewed_at=row.viewed_at,
-                    available=self._visible(row.resource, user),
-                    resource=row.resource if self._visible(row.resource, user) else None,
+                    available=row.resource_id in accessible,
+                    resource=row.resource if row.resource_id in accessible else None,
                 )
                 for row in rows
             ],

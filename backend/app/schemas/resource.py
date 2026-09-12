@@ -1,5 +1,6 @@
 from datetime import datetime
 from math import ceil
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -25,6 +26,14 @@ class ResourceCreate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     category_id: int = Field(gt=0)
     subject_id: int = Field(gt=0)
+    visibility: Literal["public", "course"] = "public"
+    course_ids: list[Annotated[int, Field(gt=0)]] = Field(default_factory=list, max_length=50)
+
+    @model_validator(mode="after")
+    def audience(self):
+        if (self.visibility == "course") != bool(self.course_ids):
+            raise ValueError("Course-only resources require course associations; public resources do not")
+        return self
 
     @field_validator("title")
     @classmethod
@@ -47,6 +56,8 @@ class ResourceUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     category_id: int | None = Field(default=None, gt=0)
     subject_id: int | None = Field(default=None, gt=0)
+    visibility: Literal["public", "course"] | None = None
+    course_ids: list[Annotated[int, Field(gt=0)]] | None = Field(default=None, max_length=50)
 
     @field_validator("title")
     @classmethod
@@ -67,7 +78,7 @@ class ResourceUpdate(BaseModel):
     def require_change(self) -> "ResourceUpdate":
         if not self.model_fields_set:
             raise ValueError("At least one field must be provided")
-        for field_name in ("title", "category_id", "subject_id"):
+        for field_name in ("title", "category_id", "subject_id", "visibility", "course_ids"):
             if field_name in self.model_fields_set and getattr(self, field_name) is None:
                 raise ValueError(f"{field_name} cannot be null")
         return self
@@ -87,6 +98,7 @@ class ResourceRead(BaseModel):
     title: str
     description: str | None
     status: ResourceStatus
+    visibility: Literal["public", "course"] = "public"
     rejection_reason: str | None
     category: CategorySummary
     subject: SubjectSummary
@@ -116,6 +128,8 @@ class ResourcePage(BaseModel):
 
 
 class ResourceListQuery(BaseModel):
+    course_id: int | None = Field(default=None, gt=0)
+    visibility: Literal["public", "course"] | None = None
     search: str | None = Field(default=None, max_length=200)
     category_id: int | None = Field(default=None, gt=0)
     subject_id: int | None = Field(default=None, gt=0)

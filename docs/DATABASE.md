@@ -125,7 +125,7 @@ Describes a resource format or teaching purpose such as Lecture Notes, Slides, A
 
 ### Subject
 
-Represents a course or academic subject. The short subject code is unique and indexed so it can be used for lookup and filtering.
+Represents an academic subject/catalog discipline, distinct from the term-specific Course offering. The short subject code is unique and indexed so it can be used for lookup and filtering.
 
 ### Resource
 
@@ -213,7 +213,7 @@ Analytics continues to use SQL `COUNT`, filtered aggregates, `GROUP BY`, and lim
 
 ## Migration workflow
 
-The current schema head is `20260911_0006`. Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revision `20260911_0006_download_snapshots.py` adds nullable snapshots without backfilling. Revisions `0001`–`0005` remain untouched. A downgrade to `0005` drops snapshot columns and their values, but preserves event rows; upgrading again leaves those historical values unknown. Back up before any downgrade. From `backend`:
+The current schema head is `20260912_0007` (see Phase 10 schema below). Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revision `20260911_0006_download_snapshots.py` adds nullable snapshots without backfilling. Revisions `0001`–`0006` remain untouched by Phase 10. A downgrade to `0005` drops snapshot columns and their values, but preserves event rows; upgrading again leaves those historical values unknown. Back up before any downgrade. From `backend`:
 
 ```powershell
 python -m alembic upgrade head
@@ -222,3 +222,41 @@ python -m alembic check
 ```
 
 PostgreSQL is the required database. SQLite is not used as a silent development substitute.
+
+## Phase 10 schema and preservation
+
+Revision `20260912_0007_course_teaching.py` follows `20260911_0006`. It adds a checked, non-null `resources.visibility` column with server default `public`, plus eleven tables. Its PostgreSQL DDL is literal and self-contained rather than importing changing application models.
+
+| Table / model | Purpose and important constraints |
+| --- | --- |
+| `academic_terms` / AcademicTerm | Unique normalized code; name, start/end dates, active flag, timestamps; start strictly before end. Referenced terms remain historical; API does not delete them or change their dates. |
+| `courses` / Course | Subject and term FKs; normalized code/section unique together within term; title/description, creator, unique join code, active/archived status, enrollment mode, timestamps. Subject/term are fixed after creation. |
+| `course_instructors` / CourseInstructor | Unique course/user pair, active flag, timestamps. Removal deactivates rather than deletes. Only active Lecturer accounts can be assigned. |
+| `course_enrollments` / CourseEnrollment | Unique course/user pair, pending/active/removed state and timestamps. Re-enrollment reuses the row. Account/enrollment changes do not delete engagement events. |
+| `resource_courses` / ResourceCourse | Composite resource/course association; shares one resource and its private files across classes. COURSE requires at least one association at the service boundary. |
+| `course_schedules` / CourseSchedule | Course FK, weekday 0–6, local start/end times, location, effective dates, active flag. Service bounds dates to the term. |
+| `course_schedule_overrides` / CourseScheduleOverride | Unique schedule/date pair; changed/cancelled status, nullable replacement times/location and note. Service requires a real occurrence inside the weekly rule. |
+| `course_announcements` / CourseAnnouncement | Course/author, title/body, pin and archive flags, timestamps. Normal API deletion archives. |
+| `resource_questions` / ResourceQuestion | Resource, nullable course context, author, title/body, open/resolved state, pin/hidden flags, timestamps. |
+| `resource_question_replies` / ResourceQuestionReply | Question/author, body, hidden flag, timestamps. Soft deletion preserves authorship and history. |
+| `notifications` / Notification | Recipient, event type, optional course/resource/question references, read time and creation time. Safe message text is generated from event type, not copied private content. |
+
+Foreign keys retain relational integrity; membership/assignment uniqueness and lookup indexes support authorization. The migration's exact constraints/indexes are authoritative. No private storage keys or paths are added to client schemas. Original review events and download snapshots are never rewritten.
+
+### Safe migration and rollback
+
+Upgrade leaves every existing resource PUBLIC, preserving previous approval state and access semantics. The disposable validator snapshots and compares all existing rows in users, categories, subjects, resources, resource_files, resource_reviews, saved_resources, resource_view_history, and download_history across 0006→0007 and a latest-revision round trip. This includes populated download snapshots and safe unknown legacy snapshots, attachment metadata, and immutable review events.
+
+Downgrade refuses while any COURSE resource exists: removing audience enforcement must not silently publish private content. When allowed, downgrade drops the eleven new tables and visibility column, losing Phase 10 records. It does not delete pre-existing Phase 1–9 rows. Always back up PostgreSQL and matching private storage before a real downgrade; the validator uses only a newly created disposable database. Revisions 0001–0006 are unchanged.
+
+### Transaction and authorization boundaries
+
+Resource metadata/attachment edits and review decisions lock the Resource row. Audience changes also lock associated courses in stable order and require current instructor authority for Lecturer changes. Course teaching mutations lock the course and reject archived state. Membership/instructor changes and incompatible global role changes share User row locks; resource ownership's existing role-change protection remains intact.
+
+PUBLIC/COURSE current access is implemented once in `services/resource_access.py`, with SQL predicates for filtering and scalar checks for individual resources. Current authorization is applied before count/pagination wherever private metadata is returned. Archived courses allow existing approved-content reads, not normal teaching writes. Historical download snapshots remain safe immutable event facts; current links separately require current access.
+
+### Time and engagement definitions
+
+Schedules store institutional local wall time, interpreted with `APP_TIMEZONE`; returned sessions include offset-aware timestamps and the IANA timezone. Nonexistent DST occurrences are skipped; ambiguous occurrences use fold 0. Overrides cannot create sessions outside the weekly rule. Event timestamps remain UTC; monthly analytics use the UTC month boundary.
+
+Course metrics use currently active Student accounts with active enrollment and current approved COURSE associations. SQL aggregates event totals separately from DISTINCT user counts. Per-resource not-seen/not-downloaded equals current eligible enrollment minus the corresponding unique users. Removed/inactive students leave the denominator without deleting events; re-enrollment can bring their prior activity back into the current-cohort report. A resource shared between classes can contribute to each class: no originating-course or historical-membership snapshot is inferred. Global lecturer metrics remain aggregate/uploader-scoped; named course metrics are instructor/Admin-only.

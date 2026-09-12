@@ -40,6 +40,8 @@ class AdminUserService:
         if data.role == "student" and user.role == UserRole.LECTURER and count:
             raise ConflictError("This lecturer owns resources (including archived resources). Resolve ownership before demotion; no automatic transfer is permitted.")
         if data.role is not None:
+            if data.role != user.role and self.users.course_role_conflict(user.id, data.role):
+                raise ConflictError("Resolve active teaching assignments or student enrollments before changing this account's role.")
             user.role = UserRole(data.role)
         if data.is_active is not None:
             user.is_active = data.is_active
