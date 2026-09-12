@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -14,7 +15,19 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://eduvault:eduvault@localhost:5432/eduvault"
     test_database_url: str | None = None
     secret_key: str = "development-only-change-me"
-    access_token_expire_minutes: int = Field(default=60, ge=1, le=43200)
+    access_token_expire_minutes: int = Field(default=15, ge=1, le=60)
+    session_hours: int = Field(default=8, ge=1, le=24)
+    remembered_session_days: int = Field(default=30, ge=1, le=90)
+    verification_token_minutes: int = Field(default=1440, ge=5, le=2880)
+    reset_token_minutes: int = Field(default=30, ge=5, le=120)
+    account_rate_limit_requests: int = Field(default=10, ge=1, le=100)
+    account_rate_limit_window_seconds: int = Field(default=300, ge=1, le=3600)
+    email_backend: Literal["development", "disabled"] | None = None
+    email_outbox_path: Path = Path("private-mail")
+    frontend_url: str = "http://127.0.0.1:5173"
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://127.0.0.1:8000/api/v1/auth/google/callback"
     cors_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
@@ -44,6 +57,26 @@ class Settings(BaseSettings):
         if environment not in {"development", "test", "staging", "production"}:
             raise ValueError("APP_ENV must be development, test, staging, or production")
         self.app_env = environment
+        if self.email_backend is None:
+            self.email_backend = "development" if environment in {"development", "test"} else "disabled"
+        if environment in {"staging", "production"} and self.email_backend == "development":
+            raise ValueError("Development email delivery is forbidden outside development/test")
+        if str(self.email_outbox_path).strip() in {"", "."}:
+            raise ValueError("EMAIL_OUTBOX_PATH must identify a dedicated private directory")
+        frontend = urlsplit(self.frontend_url)
+        if frontend.scheme not in {"http", "https"} or not frontend.netloc or frontend.path not in {"", "/"} or frontend.query or frontend.fragment or frontend.username:
+            raise ValueError("FRONTEND_URL must be an explicit web origin")
+        self.frontend_url = self.frontend_url.rstrip("/")
+        if bool(self.google_client_id) != bool(self.google_client_secret):
+            raise ValueError("Configure both Google client settings or neither")
+        if self.google_client_id:
+            callback = urlsplit(self.google_redirect_uri)
+            if callback.scheme not in {"http", "https"} or not callback.netloc or callback.query or callback.fragment or callback.username:
+                raise ValueError("GOOGLE_REDIRECT_URI must be an explicit callback URL")
+            if callback.path != self.api_v1_prefix + "/auth/google/callback":
+                raise ValueError("GOOGLE_REDIRECT_URI must target the Google callback route")
+            if environment in {"staging", "production"} and (callback.scheme != "https" or frontend.scheme != "https"):
+                raise ValueError("Google authentication requires HTTPS in staging/production")
         if environment in {"staging", "production"} and "app_timezone" not in self.model_fields_set:
             raise ValueError("Set APP_TIMEZONE explicitly for staging and production")
         try:

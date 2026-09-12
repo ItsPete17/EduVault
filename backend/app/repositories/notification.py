@@ -9,6 +9,15 @@ from app.models.teaching import Notification
 from app.models.user import User
 
 NOTICE_TEXT = {
+    "email_verified": ("Email verified", "Your account email was verified."),
+    "password_reset": ("Password reset", "Your password was reset and all sessions were signed out."),
+    "password_changed": ("Password changed", "Your password was changed. Other sessions were signed out."),
+    "sessions_revoked": ("Sessions signed out", "One or more account sessions were signed out."),
+    "google_connected": ("Google connected", "A Google sign-in method was connected to your account."),
+    "google_disconnected": ("Google disconnected", "Google sign-in was disconnected from your account."),
+    "lecturer_request_new": ("Lecturer request", "A new Lecturer access request needs administrative review."),
+    "lecturer_request_approved": ("Lecturer access approved", "Your Lecturer access request was approved. Course assignments remain separate."),
+    "lecturer_request_rejected": ("Lecturer access reviewed", "Your Lecturer access request was declined. View your request for the review reason."),
     "enrollment_pending": ("Enrollment request", "A student requested access to a class you teach."),
     "enrollment_active": ("Class enrollment approved", "You now have access to the class."),
     "enrollment_removed": ("Class enrollment updated", "Your request was declined or your enrollment was removed. Contact an instructor if needed."),

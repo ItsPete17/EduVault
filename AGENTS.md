@@ -42,6 +42,14 @@ EduVault is a university Digital Learning Resource Management System for student
 - Reload current database active state and role on protected requests; inactive accounts must lose access even with old JWTs. Deactivation preserves resources and history and does not silently change publication state.
 - Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
 - Hash passwords with the shared Argon2 security helper and never expose password hashes or complete tokens.
+- Keep new password registration unverified and Student-only. Verification and Google claims cannot elevate roles; legacy accounts migrate verified without changing roles.
+- Require an owned, current PostgreSQL UserSession on protected requests. JWT roles are not authoritative. Deactivation/reset revoke all sessions; reactivation never restores revoked sessions.
+- Keep access JWTs memory-only in the frontend and refresh secrets only in host-only HttpOnly cookies. Store only purpose-bound token digests in PostgreSQL; rotate refresh credentials and revoke the session on replay.
+- Keep cookie refresh/logout and Google initiation behind exact trusted-Origin checks, bounded absolute lifetimes and Secure/SameSite settings. Never place JWTs, reset tokens or provider secrets in ordinary query parameters or logs.
+- Use maintained Google authorization-code OIDC verification with state, nonce and PKCE. Never auto-link matching emails; linking requires current account/session proof plus provider proof. Unlink only with a retained password sign-in method.
+- Keep the development email outbox private, Git-ignored and HTTP-inaccessible, and forbid it in staging/production. Do not log its links. Production email requires a separately implemented provider.
+- Preserve lecturer request history and finalized decisions; approval is Admin-only and shares existing User-lock/course/resource role-safety checks. Never auto-assign instructors on promotion.
+- Keep account notifications transactional and generic. Log exception types/stack locations without secret-bearing exception messages, and redact OAuth callback queries before access logging.
 - Keep public resource queries approved-only in the backend; never rely on frontend filtering for catalog privacy.
 - Derive resource uploader and review state server-side. Lecturer inputs must never control ownership, approval metadata, or status.
 - Treat attachment additions and deletions as material changes that return approved/rejected resources to pending and clear prior review metadata.

@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_storage_service
 from app.core.config import settings
 from app.core.enums import UserRole
-from app.core.security import create_access_token, hash_password
+from app.core.security import hash_password
+from tests.identity_helpers import authenticated_token
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -56,7 +57,7 @@ def course_context(tmp_path):
             db.commit()
 
             def request(method, path, actor="admin", **kwargs):
-                headers = {} if actor is None else {"Authorization": "Bearer " + create_access_token(ctx.users[actor].id, ctx.users[actor].role)}
+                headers = {} if actor is None else {"Authorization": "Bearer " + authenticated_token(ctx.users[actor])}
                 async def send():
                     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
                         return await client.request(method, "/api/v1" + path, headers=headers, **kwargs)

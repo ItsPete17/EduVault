@@ -45,7 +45,7 @@ Public non-destructive readiness check. It performs `SELECT 1` against PostgreSQ
 
 ### `POST /api/v1/auth/register`
 
-Creates an active student. Request fields: `full_name`, `email`, and `password`. Email is normalized to lowercase. Response is the public user summary. Duplicate registration uses a generic conflict message rather than confirming that a specific account exists.
+Creates an active, unverified Student and sends verification email when development delivery is enabled. Request fields: `full_name`, `email`, and `password`. Email is normalized to lowercase. Response is the public user summary. Duplicate registration uses a generic conflict message rather than confirming that a specific account exists.
 
 ### `POST /api/v1/auth/login`
 
@@ -55,7 +55,7 @@ OAuth2 form request (`application/x-www-form-urlencoded`):
 username=student%40university.edu&password=secret
 ```
 
-Returns `access_token`, `token_type`, and `expires_in`. Missing accounts, inactive accounts, and wrong passwords all return `Invalid email or password.` without distinguishing the cause.
+Returns `access_token`, `token_type`, and `expires_in`, creates a persistent session and sets an HttpOnly refresh cookie. The form accepts optional `remember_me` (default false). Missing accounts, inactive accounts, and wrong passwords return `Invalid email or password.`; correct-password unverified accounts receive controlled `403 verification_required`.
 
 Login and registration use independent process-local sliding-window buckets per direct client address. Defaults are 10 requests per 60 seconds and are configurable through `AUTH_RATE_LIMIT_REQUESTS` and `AUTH_RATE_LIMIT_WINDOW_SECONDS`. `RATE_LIMIT_ENABLED=false` is intended only for controlled local/test situations. The limiter resets on restart and does not claim multi-instance coordination.
 
@@ -71,7 +71,7 @@ All paths below require an active administrator. Anonymous/inactive callers rece
 
 Parameters: `search` (trimmed name/email, maximum 200 characters), `role=student|lecturer|admin`, `is_active=true|false`, `page` (default 1), `size` (default 20, maximum 100; UI requests 12), and `sort=newest|name` (default newest). Wildcards are escaped and ordering is allowlisted. Returns `items`, `page`, `size`, `total`, and `pages`. A page uses a count query plus one paged query with aggregated ownership counts, not one query per user.
 
-Each account contains only `id`, `full_name`, `email`, `role`, `is_active`, `created_at`, `updated_at`, and `owned_resource_count` (including archived resources). No hash, credential, or token fields are returned.
+Each account contains safe User fields (including email_verified_at), owned_resource_count (including archived), has_password, and nullable google_connected/active_session_count. Lists populate both aggregates in the paged query; the dedicated security endpoint provides complete current security detail. No hash, credential, or token fields are returned.
 
 ### `GET /api/v1/admin/users/{user_id}`
 
@@ -90,7 +90,7 @@ Only `student` and `lecturer` are accepted roles, and `is_active` must be a JSON
 - Any administrator target, including self, is read-only (`409`). New administrator creation remains the interactive backend bootstrap CLI.
 - Lecturer-to-Student demotion is blocked (`409`) while any owned resource exists, including archived resources. There is no silent ownership transfer or resource deletion. Resource creation and account updates share a User row lock and creation rechecks current role/active state.
 - Normal Students/Lecturers may be activated/deactivated. Their histories/resources remain, and approved resources remain public. Subsequent protected requests reload active state and database role; old JWT role claims cannot bypass changes.
-- Inactive login uses the same generic credential failure as a wrong password. An existing JWT gets `401` while its account is inactive. The frontend clears stale authentication and displays a sign-in notice. Reactivation restores normal validity checks; an unexpired old token is not permanently revoked.
+- Inactive login uses the same generic credential failure as a wrong password. An existing JWT gets `401` while its account is inactive. The frontend clears stale authentication and displays a sign-in notice. Phase 11 revokes all sessions/account tokens on deactivation; reactivation requires fresh sign-in and never resurrects old JWTs.
 
 ## Categories
 
@@ -622,3 +622,65 @@ All aggregation is SQL over current active Student accounts and active enrollmen
 Authentication failures retain existing 401 behavior. Role-only forbidden operations return 403; unknown/inaccessible class/resource/context generally returns safe 404; duplicate state, archived teaching writes, invalid target-account state, and lifecycle conflicts return 409; malformed/extra server-owned input fields and invalid ranges return 422. Join attempts and question/reply posting reuse process-local rate limiting with 429 and Retry-After. Settings: JOIN_RATE_LIMIT_REQUESTS, QUESTION_RATE_LIMIT_REQUESTS, COURSE_RATE_LIMIT_WINDOW_SECONDS. APP_TIMEZONE must be a valid IANA zone and explicitly configured outside development/test.
 
 Protected requests reload current User role/active state. Course assignments/enrollments block incompatible role changes under the same User row lock as account management. Administrator accounts remain read-only in normal account APIs and CLI-created only. Existing safe errors, request IDs, security headers, private storage, immutable snapshots/reviews, and authentication/upload limits remain in force.
+
+## Phase 11 — Identity and security API
+
+All paths below are relative to `/api/v1`. Existing auth methods are consolidated, not replaced by a second authentication system. User summaries add nullable `email_verified_at`. Public registration creates unverified Students and sends verification through EmailProvider; correct-password login returns `403` with `detail: {code: "verification_required", message: "..."}` while unverified. No other login failure confirms account existence. Login form also accepts `remember_me=false|true`, creates a persistent session, returns short-lived access JSON and sets the refresh cookie. Existing stateless JWTs require new sign-in.
+
+### Public identity operations
+
+| Method/path | Request and behavior |
+| --- | --- |
+| POST /auth/verification/resend | JSON `email`; neutral `message`, even for unknown/ineligible accounts. Replaces outstanding verification token after 60-second account cooldown. |
+| POST /auth/verify-email | JSON `token`; single-use, expiry/purpose/email-bound verification; marks verified only, no role change or automatic login. |
+| POST /auth/forgot-password | JSON `email`; same neutral message whether eligible or absent. Verified active users only, including Google-only users establishing a password. |
+| POST /auth/reset-password | JSON `token, new_password`; consumes reset, revokes all sessions/account tokens, clears refresh cookie, returns success message. Normal login required. |
+| POST /auth/refresh | Refresh cookie + trusted Origin; rotates cookie and returns access token JSON. Used-secret replay revokes the entire session. Invalid/expired/deactivated returns 401. |
+| POST /auth/logout | Refresh cookie + trusted Origin; idempotent 204, revokes current session and clears cookie even without an unexpired access JWT. |
+| GET /auth/google/config | `{enabled: boolean}`; no credentials. |
+| POST /auth/google/start | JSON `purpose: login|link, remember_me?: boolean, current_password?: string`. Trusted Origin; link additionally requires bearer identity and reauthentication. Returns `authorization_url` and encrypted HttpOnly flow cookie; never a client secret. |
+| GET /auth/google/callback | Google `state, code` or error. Verifies single-use state/cookie/nonce/PKCE and provider claims. 303 to fixed `FRONTEND_URL/auth/callback?result=signed_in|connected|failed|existing_account`; login sets refresh cookie. No JWT in redirect. |
+
+Verification defaults to 1440 minutes, reset 30 minutes, OAuth state 10 minutes. Raw recovery/verification tokens are accepted only in POST JSON, not API query parameters. Client mail links use fragments and explicit confirmation; no public outbox endpoint exists. All identity input schemas reject extra fields. Validation errors omit submitted values/context. Malformed input returns 422; unknown/expired/reused one-time links return a generic 400. Forgot/resend have identical response bodies without constant-time guarantees.
+
+Account limiter: `ACCOUNT_RATE_LIMIT_REQUESTS=10`, `ACCOUNT_RATE_LIMIT_WINDOW_SECONDS=300` per direct client/path; it protects resend, verification, recovery/reset, refresh, Google start/callback and sensitive account actions. Existing login/registration buckets remain independent. DB mail cooldown complements, not replaces, the process-local limiter. Restart clears in-memory buckets; multiple processes are not coordinated.
+
+### Authenticated account operations
+
+All require current active/verified User and an owned valid UserSession. The JWT's stored role is ignored in favor of current database role.
+
+| Method/path | Request and behavior |
+| --- | --- |
+| GET /account | Safe profile: id, full_name, email, role, is_active, email_verified_at, created_at, last_login_at, password_changed_at, has_password, google_connected. |
+| PATCH /account | JSON `full_name` only, normalized 2–120 characters; returns profile. Email/role/status are forbidden. |
+| POST /account/password | JSON `current_password, new_password`; 8–128 characters, no blank/NUL or silent truncation, new differs from old. 204; revoke other sessions, preserve current. |
+| GET /account/sessions | At most 100 current-user active sessions, newest first. Fields: id, current, device_label, auth_method, created_at, last_seen_at, expires_at. No IP, raw User-Agent, refresh hash, token or other user's records. Last-seen tracks sign-in/refresh. |
+| DELETE /account/sessions/{id} | Owner-scoped 204; unknown/other user's session 404. Revoking current clears cookie. |
+| POST /account/sessions/revoke-others | 204; preserve only current session. |
+| POST /account/sessions/revoke-all | 204; revoke all, including caller, and clear cookie. |
+| POST /account/google/disconnect | JSON `current_password`; 204. Requires password fallback, proof and existing Google link; revokes other sessions. Google-only users first establish password via recovery. |
+| GET /account/lecturer-requests | Own history only, paginated (page, size), optional status/search. Pending, approved, rejected, cancelled records remain visible to their owner. |
+| POST /account/lecturer-requests | Student only; `reason` 20–2000, optional `department` ≤120, `staff_identifier` ≤80. 201; only one pending request (409 otherwise). |
+| POST /account/lecturer-requests/{id}/cancel | Own pending request only; 204. Other owner's ID 404, finalized request 409. Row remains in history. |
+
+### Admin operations
+
+| Method/path | Request and behavior |
+| --- | --- |
+| GET /admin/lecturer-requests | Paginated status/search queue. Count plus joined paged query, no per-row user lookups. |
+| POST /admin/lecturer-requests/{id}/review | `decision: approved|rejected`, optional `reason` 10–1000 characters (mandatory for rejection). Applicant must still be active Student; finalized requests 409. Approval uses shared course/ownership role-safety check and never assigns courses. |
+| GET /admin/users/{id}/security | Safe profile plus active_session_count; no passwords, password hashes, provider subjects, credential digests, recovery or refresh tokens. |
+| POST /admin/users/{id}/revoke-sessions | 204, normal-user targets only; Admin targets 409/read-only. |
+| POST /admin/users/{id}/send-password-reset | Sends ordinary account-owner recovery email if eligible; neutral message, never returns a token or chooses a password. Admin targets 409. |
+
+Lecturer-request fields: id, user_id, full_name, email, reason, department, staff_identifier, status, review_reason, reviewed_at, created_at. Review decisions are one-way/auditable; subsequent applications use new rows. Existing direct Student/Lecturer Admin changes remain available with the same shared User-lock safeguards. Pending/active Student enrollments block promotion until resolved; active instructor assignments or any owned resource block Lecturer demotion. Deactivation preserves all course/history records but permanently revokes sessions and pending account tokens.
+
+User-management lists include email_verified_at, has_password, google_connected and active_session_count using aggregate SQL. Legacy detail/update shapes may leave Google/session aggregate fields null; use the security endpoint for a complete current summary. Administrator targets remain read-only in normal management; deliberate self-service linking/security actions remain available.
+
+### Cookie, refresh and notification contracts
+
+Host-only `eduvault_refresh`: HttpOnly, SameSite=Lax, path `/api/v1/auth`, Secure in staging/production. Remember OFF omits Max-Age (browser session), absolute server expiry defaults 8 hours. ON persists up to 30 days. Rotation never extends absolute expiry. Access JWT defaults 15 minutes and cannot outlive its session. Exact allowed Origin is required for cookie operations; CORS allows credentials with explicit origins only. Production requires HTTPS and same-site frontend/API configuration; local development must consistently use either localhost or 127.0.0.1.
+
+All auth/account and credential-bearing responses are no-store. Refresh is a POST and never requires a JWT in a URL. The frontend stores access only in memory, retries once, serializes rotations per tab and uses Web Locks where available, signals logout via a non-secret storage event, and rechecks authority on focus. Revoked/deactivated responses clear stale frontend state. Previously authorized in-flight operations are not retroactively interrupted.
+
+Account notifications use the Phase 10 table, generic safe text and self-scoped targets. Email verification, password changes/resets, session revocations and Google link changes target Security; lecturer outcomes target the applicant's lecturer tab, new requests target the Admin review page only for a current Admin. No token is included in any payload or notification URL. Exceptions log type/stack locations without credential-bearing messages; OAuth callback query strings are stripped before application-server access logging.

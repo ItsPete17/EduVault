@@ -1,8 +1,8 @@
 # EduVault
 
-EduVault is a university Digital Learning Resource Management System. Phase 10 adds term-based classes, multiple instructors, enrollment, course-private materials, schedules, announcements, educational Q&A, in-app notifications, and scoped engagement oversight while preserving the Phase 1–9 resource workflow and security controls.
+EduVault is a university Digital Learning Resource Management System. Phase 11 adds a complete account/identity lifecycle—verification, recovery, settings, lecturer applications, optional Google OIDC and revocable sessions—while preserving the Phase 1–10 learning resource and course ecosystem.
 
-The project remains a focused React → REST/FastAPI → PostgreSQL modular monolith with private local storage. Video streaming, email/push delivery, social comments/ratings, private messaging, AI, cloud storage, grades, attendance, and assessment/submission workflows remain outside scope.
+The project remains a focused React → REST/FastAPI → PostgreSQL modular monolith with private local storage. Video streaming, production email/push delivery, social comments/ratings, private messaging, AI, cloud storage, grades, attendance, and assessment/submission workflows remain outside scope.
 
 ## Technology stack
 
@@ -257,7 +257,7 @@ Historical Phase 9 baseline (superseded by the Phase 10 validation below): **293
 - View history already rechecks current viewer access; saved lists/status remain approved-only. Regression tests cover pending, rejected, and archived changes and search privacy.
 - Only active administrators can list/manage users. Normal accounts can change between Student and Lecturer; demotion is blocked with `409` if any owned resource exists, including archived resources. Account updates and resource creation lock the same uploader row to protect ownership during concurrent role changes.
 - All administrator accounts, including the signed-in administrator, are read-only in this API/UI. There is no account-delete or create/promote-to-admin endpoint. Administrator creation remains the interactive bootstrap CLI.
-- Deactivation preserves resources and histories; approved resources remain public. Login and subsequent protected requests reject inactive users, including existing JWTs. The frontend clears the stale session and explains the sign-in requirement. Reactivation restores login; an otherwise unexpired old JWT can also become valid again because this is active-state enforcement, not a token-revocation system.
+- Deactivation preserves resources and histories; approved resources remain public. Login and subsequent protected requests reject inactive users, including existing JWTs. The frontend clears the stale session and explains the sign-in requirement. Phase 11 permanently revokes sessions on deactivation; reactivation permits fresh login but never restores old JWT access.
 
 ## Manual review lifecycle verification
 
@@ -320,7 +320,7 @@ Point a separate validation environment at `eduvault_restore` and `D:\EduVaultRe
 - Files use local private storage rather than S3-compatible object storage.
 - File signatures and containers are validated, but no antivirus or malware-scanning service is integrated.
 - Inline preview is PDF-only. DOC, DOCX, PPT, PPTX, ZIP, and MP4 remain authorized downloads.
-- MP4 streaming, document conversion, email/push notifications, social comments, ratings, direct messaging, recommendations, social login, and password recovery are not implemented. In-app notifications and educational resource Q&A are implemented.
+- MP4 streaming, document conversion, production email/push notifications, social comments, ratings, direct messaging and recommendations are not implemented. Phase 11 adds development email, password recovery and optional Google OIDC; in-app notifications and educational resource Q&A remain available.
 - Rate limiting and JSON application logging are process-local; distributed infrastructure is intentionally outside this project's scope.
 - Browser-based final regression remains a manual release step using [docs/FINAL_TEST_CHECKLIST.md](docs/FINAL_TEST_CHECKLIST.md).
 
@@ -387,7 +387,7 @@ For automated release verification, from `backend` run `python -m app.scripts.va
 
 Manual browser/device acceptance remains separate from automated DOM/API tests. Use the unchecked Phase 10 sections in `docs/FINAL_TEST_CHECKLIST.md`. No deployment, report diagrams, screenshots, academic prose, or out-of-scope LMS features were added.
 
-### Current automated verification — Phase 10
+### Historical automated verification — Phase 10
 
 Final release validation passed **402 backend tests**: 317 isolated tests plus **85 PostgreSQL cases** (79 Phase 10 and six previous integration tests). Frontend validation passed **59 tests** across six files, lint, and TypeScript/Vite production build. Python compileall, pip check, all 20 model-table mappings, and generation of OpenAPI with 65 paths passed.
 
@@ -396,3 +396,75 @@ The final JavaScript entry is **332.88 kB / 108.16 kB gzip**, below the unchange
 The disposable PostgreSQL run passed revisions 0001–0007 from empty, alembic check, preservation of all nine prior tables, legacy unknown and populated download snapshots, latest downgrade/re-upgrade, refused unsafe downgrade, catalog seed idempotency, FastAPI startup/OpenAPI, /health, and /ready. Its temporary database and private storage were cleaned up; normal development data was not migrated or modified by this validation.
 
 Supported Windows Computer Use and browser-control initialization both failed before UI observation with `windows sandbox failed: helper_unknown_error: setup refresh had errors`. No unsupported workaround was used. Browser workflows, responsive visual acceptance, and real-device checks remain **unverified**, with all manual checklist items intentionally unchecked.
+
+## Phase 11 — Account, identity, and security lifecycle
+
+Migration `20260912_0008_account_identity.py` adds verification/security timestamps and six identity tables. Existing users become verified without changing their role, password hash, resources, course relationships, or histories. Existing stateless JWTs are intentionally rejected: sign in again after upgrading. Revisions 0001–0007 are unchanged. The normal development database was **not** migrated by validation; back up and explicitly run `python -m alembic upgrade head` from the backend environment before using Phase 11.
+
+### Account and email flows
+
+- Public registration creates an active, **unverified Student**. Correct-password login returns controlled `403 verification_required` until verification; wrong-password/inactive/unknown login stays neutral.
+- Verification and password-reset links use 256-bit random, purpose-bound, email-bound tokens. PostgreSQL stores only SHA-256 digests, expiry and consumption state. Verification defaults to 24 hours; reset to 30 minutes. Resend replaces previous same-purpose tokens after a 60-second per-account cooldown. Successful consumption invalidates all outstanding account tokens.
+- Forgot-password and resend return the same neutral body for eligible, unknown, inactive, and ineligible accounts. This is response-level enumeration protection, not a constant-time protocol. Registration retains its generic duplicate conflict. Process-local per-client/path limits default to 10 attempts per 300 seconds; login/registration retain their separate existing limits.
+- Settings supports full-name editing, safe profile information, password changes, connected Google accounts, sessions, and lecturer applications. Self-service role/status/email editing is not allowed. **Email change is explicitly deferred** until a separately reviewed new-address-verification and recovery design.
+- Passwords remain Argon2, 8–128 characters, with passphrases accepted; blank/NUL-containing passwords are rejected without truncation. Change-password requires current proof and a different new password, preserves the current session and revokes every other session. Reset requires verified email, revokes **all** sessions, and never automatically signs in.
+- Google-only users can establish a password through verified-email recovery before disconnecting Google. Recovery never activates a disabled account or changes its role.
+
+### Development email outbox
+
+No external mail account is needed. In development/test, `EMAIL_BACKEND=development` writes one random-named JSON message into `backend/private-mail/` (default when starting from backend). This directory is Git-ignored and has **no HTTP endpoint**. Locally inspect the newest message with PowerShell from backend:
+
+```powershell
+Get-ChildItem -LiteralPath .\private-mail -Filter *.json |
+  Sort-Object LastWriteTime -Descending |
+  Select-Object -First 1 |
+  Get-Content
+```
+
+Open its `link` locally. Treat these files as credentials: do not paste them into reports, logs, screenshots, issues, or Git; keep restrictive directory permissions/Windows ACLs and delete obsolete messages locally. Links carry tokens in the URL fragment; the frontend removes that fragment immediately and submits the token only in a POST body. Verification uses an explicit confirmation button to avoid link-scanner consumption.
+
+Staging/production reject development email configuration; set `EMAIL_BACKEND=disabled` there until a real provider is separately implemented. No production provider is included. Registration returns controlled unavailability when delivery is disabled; forgot/resend remain neutral. A delivery failure is logged without the link; retry resend after cooldown.
+
+### Sessions, Remember Me and cookies
+
+A short-lived JWT (15 minutes by default; configurable 1–60) contains a session ID. Every protected request reloads current User active/verified state, current role, and the owned non-revoked/non-expired PostgreSQL session. JWT role claims never grant stale privileges. Revocation applies on the next backend request; it does not retroactively cancel an already authorized transfer.
+
+Remember Me OFF uses a browser-session HttpOnly cookie and an 8-hour absolute server session (configurable 1–24 hours). ON adds cookie persistence and a 30-day absolute server session (configurable 1–90 days). Browser restore settings can preserve session cookies, but cannot extend the server expiry. Refresh never extends absolute expiry. Last-seen timestamps describe sign-in/refresh activity. At most 100 active sessions are listed/retained per user; a new sign-in at the cap revokes the oldest.
+
+The refresh cookie is host-only, `HttpOnly`, `SameSite=Lax`, path `/api/v1/auth`, and `Secure` in staging/production. Cookie refresh/logout and Google initiation require an exact allowed `Origin`; browser password login also validates Origin when present. Non-browser cookie clients must explicitly send the trusted application Origin. Use same-site frontend/API hosts and HTTPS outside local development. Do not mix `localhost` and `127.0.0.1`: cookies are host-scoped.
+
+Refresh rotates a random secret; only its digest is stored. Reuse of a consumed credential revokes that entire session, including the replacement. Strict replay handling deliberately requires sign-in after a lost/retried rotation response. Axios centralizes one refresh/retry, an in-tab single flight, and cross-tab Web Locks where supported. Browsers without Web Locks can require re-login after a refresh race; there is no unsafe replay grace window. Access JWTs live only in memory, never localStorage/sessionStorage. A non-secret storage event synchronizes logout, and focus/API checks reload current account authority. Network-offline logout clears local state but cannot guarantee server revocation; retry online or revoke that device elsewhere.
+
+Self-service revoke-one, revoke-others and revoke-all actions are owner-scoped. Deactivation permanently revokes all sessions and account tokens; reactivation requires fresh sign-in. Admin can inspect safe auth summaries, revoke normal-user sessions, or send recovery email, never read/set a user's password. Administrator targets remain read-only in ordinary Admin management; self-service security remains available.
+
+Optional maintenance from backend: `python -m app.scripts.purge_identity_tokens` is a dry run. Review counts before adding `--apply`. Only tokens/OAuth attempts/sessions expired for at least seven days are removed; refresh digests cascade with expired sessions. Current sessions, identity links, lecturer requests, users and learning/history data remain. No worker or Redis is required.
+
+### Lecturer applications and course safety
+
+Students submit a reason (20–2000 characters), optional department and staff identifier. One pending request per Student is enforced by both a User row lock and PostgreSQL partial uniqueness. Students see their own history and can cancel pending requests. Admin gets a paginated review queue with optional status/search, approves once, or rejects with meaningful feedback. Decisions are not rewritten; a subsequent application is a new row. Generic transactional notifications link to authorized settings/review pages.
+
+Approval uses the same role-safety function as direct Admin promotion. Current pending/active Student enrollments must first be resolved; removed enrollments remain historical. Lecturer demotion remains blocked by owned resources (including archived) or active instructor assignments. Approval never assigns course instructors and does not delete course/resource/history records.
+
+### Optional Google OIDC
+
+Password flows work without Google configuration. Both client settings empty means a controlled unavailable Google action. For local testing, create a **Web application** OAuth client in Google Cloud, configure the consent screen/test users, and register the exact redirect `http://127.0.0.1:8000/api/v1/auth/google/callback`. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and the matching `FRONTEND_URL` in untracked backend environment configuration. Never place the secret in Vite variables.
+
+The server uses Authlib authorization code + S256 PKCE, random state/nonce, a 10-minute single-use state digest, and encrypted HttpOnly flow context. Authlib/JOSE validate RS256 signatures against Google's fixed JWKS endpoint, issuer, audience, expiry/issued-at, nonce, authorized party and applicable access-token hash; verified email is required. No provider access/refresh token is retained. No real Google network calls are made by tests.
+
+New identities always become verified Students. A matching email **never silently links** an existing password account: sign in to that account, then explicitly connect Google with current-password proof and the initiating session. The callback rechecks that exact session and account before linking. Stable provider subject—not email or name—is the identity key. Existing Admin/Lecturer roles can be used only through deliberate authenticated linking; Google does not assign roles. Disconnect requires a retained password plus current-password proof and revokes other sessions.
+
+Redirects use a fixed configured frontend route and an allowlisted result, never arbitrary return URLs or JWTs. OAuth callback query parameters are removed before Uvicorn access logging. Configure any future proxy/CDN access logs to omit callback query strings too. Exception logging excludes potentially credential-bearing error text.
+
+Primary references: [Google OIDC](https://developers.google.com/identity/openid-connect/openid-connect), [Google backend ID-token verification](https://developers.google.com/identity/sign-in/web/backend-auth), [Authlib HTTP clients](https://docs.authlib.org/en/stable/oauth2/client/http/index.html).
+
+### Frontend routes and validation
+
+New lazy routes: `/settings?tab=profile|security|accounts|lecturer`, `/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`, `/auth/callback`, and Admin-only `/admin/lecturer-requests`. Existing User Management gains a safe security summary and confirmation-based revocation. There are no direct production-page mocks.
+
+Run `python -m app.scripts.validate_release` for disposable PostgreSQL migration/legacy/concurrency/lifecycle tests, and frontend `npm run test:run`, `npm run lint`, `npm run build`. See the Phase 11 record in [FINAL_TEST_CHECKLIST](docs/FINAL_TEST_CHECKLIST.md). The supported Windows computer/browser runtimes failed during initialization; no browser acceptance is claimed. Actual Google consent, multi-device behavior, mobile/keyboard/theme checks and private-email handling remain user-run checklist items. Email change, a production email provider, cloud deployment/storage, MFA, video streaming, AI/RAG, and broader LMS workflows are not included.
+
+### Current automated verification — Phase 11
+
+**535 backend tests passed** (414 isolated + 121 PostgreSQL), **93 frontend tests passed**, clean lint and TypeScript/Vite build. Python compilation, pip check, 26 model mappings and 88 OpenAPI paths passed. Disposable migration/bootstrap/preservation/safe-roundtrip/concurrency checks and FastAPI startup/health/readiness passed; normal development data was not changed.
+
+Main JS: **337.09 kB (109.51 kB gzip)**; lazy Settings: **9.23 kB (3.20 gzip)**; Recovery: **3.09 kB (1.41 gzip)**. Two upstream httpx-to-httpx2 deprecation warnings remain non-failing. See [the validation record and unchecked manual acceptance](docs/FINAL_TEST_CHECKLIST.md) for exact scope and limitations. Email change is explicitly deferred; actual Google/browser/device acceptance remains manual.

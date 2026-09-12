@@ -1,4 +1,5 @@
 from app.db.base_class import Base
+from app.models.identity import UserSession, RefreshCredential, AccountToken, ExternalIdentity, OAuthAttempt, LecturerAccessRequest
 from app.models.course import AcademicTerm, Course, CourseInstructor, CourseEnrollment, ResourceCourse
 from app.models.teaching import CourseSchedule, CourseScheduleOverride, CourseAnnouncement, ResourceQuestion, ResourceQuestionReply, Notification
 from app.models.category import Category
@@ -22,4 +23,10 @@ __all__ = [
     "SavedResource",
     "Subject",
     "User",
+    "UserSession",
+    "RefreshCredential",
+    "AccountToken",
+    "ExternalIdentity",
+    "OAuthAttempt",
+    "LecturerAccessRequest",
 ]

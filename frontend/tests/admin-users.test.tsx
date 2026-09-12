@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { AdminUsersPage } from '@/pages/AdminUsersPage'
 import { AccountManageDialog } from '@/components/account-manage-dialog'
+vi.mock('@/components/account/admin-security-summary', () => ({ AdminSecuritySummary: () => <p>Security summary tested separately</p> }))
 import { getAdminUsers, updateAdminUser } from '@/services/admin-users'
 import { account } from './fixtures'
 

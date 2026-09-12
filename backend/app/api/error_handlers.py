@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 
 from app.core.exceptions import (
     ConflictError,
@@ -35,6 +36,13 @@ def _log_exception(message: str, exc: Exception, *, event: str, path: str) -> No
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RequestValidationError)
+    def handle_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Pydantic's default input/context fields can echo passwords or tokens.
+        return JSONResponse(status_code=422, content={"detail": [
+            {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
+            for error in exc.errors()
+        ]})
     @app.exception_handler(NotFoundError)
     def handle_not_found(_: Request, exc: NotFoundError) -> JSONResponse:
         return _json(status.HTTP_404_NOT_FOUND, str(exc))

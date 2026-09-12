@@ -115,7 +115,7 @@ erDiagram
 
 Stores account identity and the `student`, `lecturer`, or `admin` role. Passwords will only be stored as strong hashes. A user can upload resources, approve resources when authorized, and have many download records. Email is unique and indexed.
 
-Phase 2 stores Argon2 hashes in `hashed_password` and uses the existing role enum. Public registration always writes `student`; administrator creation remains an explicit interactive backend bootstrap operation. Phase 9 adds administrator-authorized Student/Lecturer role changes and normal-account activation using existing columns. All administrator accounts are read-only through account-management APIs. Authentication and account management require no new User schema.
+Phase 2 stores Argon2 hashes in `hashed_password` and uses the existing role enum. Public registration always writes `student`; administrator creation remains an explicit interactive backend bootstrap operation. Phase 9 adds administrator-authorized Student/Lecturer role changes and normal-account activation using existing columns. All administrator accounts are read-only through account-management APIs. Phase 11 extends User with verification/security timestamps, nullable Google-only password hashes and the separate identity tables documented below.
 
 Phase 3 also provides an interactive lecturer bootstrap command for development and demonstrations. It uses the same Argon2 security service and is never exposed as a public registration endpoint.
 
@@ -213,7 +213,7 @@ Analytics continues to use SQL `COUNT`, filtered aggregates, `GROUP BY`, and lim
 
 ## Migration workflow
 
-The current schema head is `20260912_0007` (see Phase 10 schema below). Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revision `20260911_0006_download_snapshots.py` adds nullable snapshots without backfilling. Revisions `0001`–`0006` remain untouched by Phase 10. A downgrade to `0005` drops snapshot columns and their values, but preserves event rows; upgrading again leaves those historical values unknown. Back up before any downgrade. From `backend`:
+The current schema head is `20260912_0008` (see Phase 11 below). Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revision `20260911_0006_download_snapshots.py` adds nullable snapshots without backfilling. Revisions `0001`–`0006` remain untouched by Phase 10. A downgrade to `0005` drops snapshot columns and their values, but preserves event rows; upgrading again leaves those historical values unknown. Back up before any downgrade. From `backend`:
 
 ```powershell
 python -m alembic upgrade head
@@ -260,3 +260,26 @@ PUBLIC/COURSE current access is implemented once in `services/resource_access.py
 Schedules store institutional local wall time, interpreted with `APP_TIMEZONE`; returned sessions include offset-aware timestamps and the IANA timezone. Nonexistent DST occurrences are skipped; ambiguous occurrences use fold 0. Overrides cannot create sessions outside the weekly rule. Event timestamps remain UTC; monthly analytics use the UTC month boundary.
 
 Course metrics use currently active Student accounts with active enrollment and current approved COURSE associations. SQL aggregates event totals separately from DISTINCT user counts. Per-resource not-seen/not-downloaded equals current eligible enrollment minus the corresponding unique users. Removed/inactive students leave the denominator without deleting events; re-enrollment can bring their prior activity back into the current-cohort report. A resource shared between classes can contribute to each class: no originating-course or historical-membership snapshot is inferred. Global lecturer metrics remain aggregate/uploader-scoped; named course metrics are instructor/Admin-only.
+
+## Phase 11 — Account identity and sessions
+
+Head `20260912_0008_account_identity.py` follows `20260912_0007`. Its literal PostgreSQL DDL does not import evolving application models. No revisions 0001–0007 were edited. There are now 26 mapped tables.
+
+User adds nullable timezone-aware `email_verified_at`, `last_login_at`, `password_changed_at`. `hashed_password` becomes nullable only for Google-only accounts; no dummy password is invented. Existing rows are marked verified once during upgrade, preserving hashes, roles, active states, IDs, timestamps and all prior related rows. New password Students are explicitly unverified; CLI-created Admin/Lecturer accounts and validated new Google Students are verified.
+
+| Table | Data and constraints |
+| --- | --- |
+| user_sessions | UUID string PK; user FK; created/last-seen/expires/revoked timestamps; coarse device label; password/google method; remember flag. User/expiry index supports bounded active listing. Session ID identifies a session but is not a bearer credential. |
+| refresh_credentials | SHA-256 purpose-bound digest PK, session FK with cascade, created and used timestamps. Retaining consumed digests until session expiry supports strict replay detection; no raw refresh secrets. |
+| account_tokens | Digest PK; user FK; checked verification/reset purpose; issuance-email binding; created/expires/consumed timestamps. User/purpose and expiry indexes. No raw one-time secret. |
+| external_identities | User FK, checked google provider, stable subject, created/updated timestamps. Unique provider/subject and user/provider. No Google tokens or profile-driven roles. |
+| oauth_attempts | State digest PK, optional initiating user/session FKs, expiry and consumption timestamps. Raw nonce/state/PKCE verifier reside only in short-lived encrypted HttpOnly browser flow context. |
+| lecturer_access_requests | User/reviewer FKs (restrict), reason, optional department/staff identifier, checked pending/approved/rejected/cancelled status, review reason/time, created/updated timestamps. Partial unique pending-per-user index; status/created and user indexes. Review decisions are finalized once, retained, and never silently overwritten. |
+
+All security mutations acquire the shared User row lock before locking session/token/request rows. Rotation rechecks a locked credential after acquiring that lock, consumes it, inserts its replacement, and updates last-seen in one transaction. Replay revokes the session in a committed transaction before returning 401. Reset hashes the new password, consumes outstanding account tokens, revokes all sessions and inserts its notification atomically. Google link uniqueness and notification share one commit; linking rechecks its initiating session after provider validation. Google login rechecks the identity under the same User lock used by unlink. Lecturer approval and direct Admin promotion share course/resource safety checks under the User lock.
+
+Existing stateless JWTs have no session ID and are rejected after upgrade. Deactivation revokes all current sessions/account tokens; reactivation never resurrects them. Existing course enrollment/instructor rows, owned resources, review audit events, private file metadata and immutable download snapshots are unchanged.
+
+The disposable validator compares all 20 pre-Phase-11 tables/columns across upgrade and safe downgrade/re-upgrade (including composite-key association tables), verifies existing users are verified and roles retained, and checks schema drift. Downgrade refuses if any unverified/Google-only account or session row exists. A permitted downgrade loses Phase 11 identity/request/token records: use only a reviewed backup/recovery plan, never silently discard live security state.
+
+Expiration is enforced on every use. Optional `python -m app.scripts.purge_identity_tokens` reports eligible counts; `--apply` removes only security rows expired for at least seven days and cascaded refresh digests. It never deletes active sessions, users, identity links, lecturer requests, notifications, resources or history. Development mail is private filesystem output, not a database table or public resource; raw links must never enter PostgreSQL, ordinary logs, or Git.

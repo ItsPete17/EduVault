@@ -18,4 +18,4 @@ class UserRead(UserBase):
     is_active: bool
     created_at: datetime
     updated_at: datetime
-
+    email_verified_at: datetime | None = None

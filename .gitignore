@@ -29,7 +29,7 @@ backend/storage/*
 Thumbs.db
 
 # Logs and coverage
+backend/private-mail/
 *.log
 .coverage
 htmlcov/
-

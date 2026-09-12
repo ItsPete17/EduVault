@@ -5,7 +5,8 @@ import pytest
 
 from app.api.dependencies import get_admin_user_repository, get_user_repository
 from app.core.enums import UserRole
-from app.core.security import create_access_token, hash_password
+from tests.identity_helpers import authenticated_token
+from app.core.security import hash_password
 from app.main import app
 from app.models.user import User
 from app.repositories.admin_user import account_read
@@ -29,6 +30,10 @@ class MemoryAdminUsers:
 
     def course_role_conflict(self, user_id, new_role):
         return False
+
+    def invalidate_security(self, user_id):
+        self.users.identity_repository().revoke_sessions(user_id)
+        self.users.identity_repository().invalidate_tokens(user_id)
 
     def save(self, user):
         user.updated_at = datetime.now(timezone.utc)
@@ -61,7 +66,7 @@ def accounts():
 
 
 def headers(user):
-    return {"Authorization": f"Bearer {create_access_token(user.id, user.role)}"}
+    return {"Authorization": f"Bearer {authenticated_token(user)}"}
 
 
 def patch_account(context, target, payload, actor=None):

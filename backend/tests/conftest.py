@@ -1,6 +1,22 @@
 import pytest
 
 from app.core.rate_limit import rate_limiter
+from app.services.email import get_email_provider
+from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def captured_mail():
+    class Mail:
+        messages = []
+
+        def deliver(self, recipient, purpose, link):
+            self.messages.append({"recipient": recipient, "purpose": purpose, "link": link})
+
+    mail = Mail()
+    app.dependency_overrides[get_email_provider] = lambda: mail
+    yield mail
+    app.dependency_overrides.pop(get_email_provider, None)
 
 
 @pytest.fixture(autouse=True)

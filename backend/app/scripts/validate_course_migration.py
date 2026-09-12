@@ -27,7 +27,7 @@ def validate_course_migration(engine, run, env, user_id, resource_id):
 
     before = snapshot()
     for _ in range(2):
-        run(["-m", "alembic", "upgrade", "head"], env)
+        run(["-m", "alembic", "upgrade", "20260912_0007"], env)
         after = snapshot()
         for row in after["resources"]:
             assert row.pop("visibility") == "public", "Existing resources must remain public"

@@ -45,6 +45,14 @@ class InMemoryUserRepository:
     def __init__(self) -> None:
         self.users: dict[int, User] = {}
         self.next_id = 1
+        from tests.identity_helpers import MemoryIdentityRepository
+        self.identity = MemoryIdentityRepository(self)
+
+    def identity_repository(self):
+        return self.identity
+
+    def get_session(self, session_id):
+        return self.identity.session(session_id)
 
     def get_by_id(self, user_id: int) -> User | None:
         return self.users.get(user_id)
@@ -56,6 +64,10 @@ class InMemoryUserRepository:
         if self.get_by_email(user.email) is not None:
             raise DuplicateEmailError
         now = datetime.now(timezone.utc)
+        # Legacy fixtures represent pre-migration (verified) accounts. Registration
+        # explicitly sets None and is deliberately not auto-verified here.
+        if "email_verified_at" not in user.__dict__:
+            user.email_verified_at = now
         user.id = self.next_id
         user.created_at = now
         user.updated_at = now

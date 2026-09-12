@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import sys
+import traceback
 
 from app.core.config import settings
 from app.core.request_context import get_request_id
@@ -35,7 +36,13 @@ class JsonLogFormatter(logging.Formatter):
                 payload[field] = value
         if record.exc_info:
             payload["exception_type"] = record.exc_info[0].__name__
-            payload["exception"] = self.formatException(record.exc_info)
+            # Exception strings and chained SQL/HTTP errors can contain bound
+            # passwords, tokens, client secrets, or private data. Keep locations
+            # for diagnosis without messages, source lines, locals or SQL params.
+            payload["exception_frames"] = [
+                {"file": frame.filename, "line": frame.lineno, "function": frame.name}
+                for frame in traceback.extract_tb(record.exc_info[2])
+            ]
         return json.dumps(payload, ensure_ascii=False, default=str)
 
 

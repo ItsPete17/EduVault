@@ -488,3 +488,51 @@ Automated tests do not mark these entries passed. Use a migrated development dat
 The latest automated release run passed 402 backend tests (317 isolated plus 85 PostgreSQL integration cases), 59 frontend tests, lint, and TypeScript/Vite build. Disposable PostgreSQL checks passed empty bootstrap, populated/legacy preservation, latest downgrade/re-upgrade, guarded unsafe downgrade, startup/OpenAPI, /health, and /ready. These results do not complete any checkbox above.
 
 Supported Windows browser-control initialization was attempted again with the updated Computer Use package. Both supported Node and browser entry points failed before UI observation with `windows sandbox failed: helper_unknown_error: setup refresh had errors`. No unsupported workaround was installed and no live browser workflow is claimed as manually verified.
+
+## Phase 11 — Manual account, identity and security acceptance
+
+Automated test results are recorded separately; every item below intentionally remains unchecked. Use local disposable accounts, never real passwords/tokens in reports or screenshots. Both supported browser-control runtimes failed initialization on this Windows environment; automated DOM/API results do not constitute browser acceptance.
+
+- [ ] Back up development PostgreSQL/private storage, upgrade 0007→0008, confirm existing accounts are verified with unchanged roles/data, and sign in again (old stateless JWTs must fail).
+- [ ] Register Student, retrieve its private development outbox link, confirm no privileged role input, and observe verification-required login.
+- [ ] Confirm verification succeeds once, expired/reused/wrong-purpose links fail, and no token remains in browser URL/history after the page loads.
+- [ ] Resend after cooldown; only the replacement link works; unknown/inactive/eligible addresses receive the same neutral response.
+- [ ] Verify private outbox files are ignored by Git, not served over HTTP, and protected by local filesystem permissions; production/staging refuses the development provider.
+- [ ] Edit full name and verify shell/profile refresh; email/role/status cannot be self-edited.
+- [ ] Change password with current proof and confirmation; old password fails, new password works, other devices are revoked and current session remains.
+- [ ] Forgot/reset password on known and unknown emails shows neutral UX; valid reset revokes every session and requires fresh login.
+- [ ] Confirm expired/reused reset links fail and inactive users cannot recover into an active session.
+- [ ] Compare Remember Me OFF/ON across browser restart, absolute expiry and cookie flags; consistently use one localhost hostname.
+- [ ] Inspect own session list/device labels, current indicator and expiry; never see another user's sessions or raw tokens.
+- [ ] Revoke one session, revoke others and logout all with confirmations; stale JWTs fail on subsequent API requests.
+- [ ] Test simultaneous tabs refreshing and logout signaling; focus/API checks clear revoked/deactivated sessions without a refresh loop.
+- [ ] Test offline logout warning, reconnect and retry/revoke the session elsewhere.
+- [ ] Student submits lecturer request with optional department/identifier; duplicate pending request is blocked, own history/cancellation works, other applicants are not visible.
+- [ ] Admin reviews pending/all paginated requests, approves once or rejects with feedback, and both parties receive safe linked notifications.
+- [ ] Approval cannot bypass active/pending Student enrollments; resolving enrollment preserves historical rows and approval never auto-assigns instructors.
+- [ ] Direct promotion still works when eligible; demotion remains blocked by active teaching assignments or any owned resource (including archived).
+- [ ] Without Google configuration, password flows work and Google action is controlled/unavailable.
+- [ ] With local test credentials, real Google consent/callback creates a verified Student only; no role can come from provider profile data.
+- [ ] Existing-email Google collision does not automatically link; sign into the existing account and explicitly link through Settings with proof.
+- [ ] Google linking fails for wrong/revoked initiating session, cancelled/expired/replayed OAuth flow; no secrets/JWTs appear in callback URLs or logs.
+- [ ] Linked stable Google identity authenticates its existing EduVault role; explicit Admin linking never creates another Admin.
+- [ ] Disconnect Google only with a password fallback/current proof; Google-only accounts first establish password through recovery.
+- [ ] Admin security details contain safe verification/method/session counts; send-reset never shows a token or selects a password.
+- [ ] Admin can revoke a normal account's sessions; all Admin targets remain read-only in normal management.
+- [ ] Deactivation blocks password/Google/refresh and stale JWTs; reactivation requires fresh sign-in while learning and course records remain.
+- [ ] Confirm cookie-origin/CSRF rejection, strict CORS origins, secure same-site production topology and no raw credentials in logs or PostgreSQL.
+- [ ] Review expired identity maintenance dry-run counts; applying to disposable data preserves current sessions, users, identity links, lecturer history and learning records.
+- [ ] Check settings/recovery/review screens on narrow/mobile layouts, keyboard navigation, form errors, focus, loading states, and light/dark/system themes.
+- [ ] Repeat Phase 1–10 resource visibility, enrollment, schedules, announcements, Q&A, notifications, histories, downloads, PDF preview, analytics, Admin management and review/upload regressions.
+
+## Phase 11 — Automated validation record (2026-09-12/13)
+
+- Backend: **535 passed**: **414 isolated** and **121 PostgreSQL** cases. All 402 prior Phase 1–10 tests remain passing. Added coverage includes signed Google claims, mocked provider flows, verification/recovery, lecturer review, session ownership/replay, concurrent reset/refresh, safe logs/outbox, expired-state maintenance and course-role safeguards.
+- PostgreSQL: empty 0001→0008 bootstrap, Alembic check (no drift), legacy unknown/populated snapshots, Phase 10 preservation, all 20 pre-Phase-11 table/column snapshots across safe latest roundtrip, verified legacy users/unchanged roles, and refused unsafe downgrades passed. Composite-key tables are included. Validation uses newly created disposable databases/private storage; normal development data was not migrated.
+- Runtime: catalog seed idempotency, isolated FastAPI startup, OpenAPI, health/readiness and localhost smoke checks passed. Python compileall, pip check, all **26** model mappings and **88** OpenAPI paths passed.
+- Frontend: **93 tests across eight files** passed, including all 59 prior tests; test TypeScript, lint and production build passed. Account routes remain lazy loaded. Main JS **337.09 kB / 109.51 kB gzip**; Settings **9.23 / 3.20 kB**; Recovery **3.09 / 1.41 kB**; Admin Users **11.31 / 3.53 kB**; Course Detail **24.74 / 6.09 kB**; CSS **47.63 / 8.85 kB**. Bundle sizes are not real-device performance guarantees.
+- Security fixes: required server-side JWT sessions; hashed one-use purpose/email-bound tokens; strict refresh-family replay revocation and SQL concurrency tests; transactional Google linking notifications; identity recheck under User lock to close unlink/login race; initiating-session ownership/revocation checks; no email-match auto-link; validation errors without submitted values; exception logs without secret-bearing messages; callback-query redaction; one-retry/single-flight frontend refresh and no false logout on a retried 403.
+- Confirmed boundaries: Student-only registration/new Google identity; verification/Google never elevate role; Admin-only lecturer approval; reset revokes all sessions; deactivated/revoked sessions reject stale credentials and reactivation cannot restore them; Admin tools expose no passwords/tokens; course/resource responsibilities and historical rows are preserved.
+- Git/environment: branch `phase-11-account-identity`; only read-only Git inspection, no staging/history operations or commit/push. Revisions 0001–0007 unchanged. Environment/private outbox/uploads remain ignored and untracked (only the existing storage directory marker is tracked). No real OAuth/email credentials were added.
+- Browser limitation: the computer-use skill's supported runtime failed Windows sandbox initialization; the supported browser runtime also exited before initialization. No browser acceptance was claimed, and no unsupported workaround was installed. Real Google consent, multi-device/keyboard/mobile/theme acceptance and every manual check above remain unchecked.
+- Known limitations: two non-failing upstream deprecation warnings recommend httpx2 (Authlib client and Starlette TestClient); current pinned dependencies pass pip check and all tests. Email change is deferred and production email disabled pending a provider. Strict refresh replay may require fresh sign-in after a lost response or cross-tab race without Web Locks. Offline logout cannot guarantee server revocation. Future proxy logs must omit OAuth callback queries too.

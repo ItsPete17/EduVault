@@ -60,9 +60,12 @@ class SecurityMiddleware:
                 for name, value in SECURITY_HEADERS:
                     if name not in existing:
                         headers.append((name, value))
-                if has_authorization and b"cache-control" not in existing:
+                if (has_authorization or "/auth/" in scope.get("path", "") or "/account" in scope.get("path", "")) and b"cache-control" not in existing:
                     headers.append((b"cache-control", b"no-store"))
                 message["headers"] = headers
+                if scope.get("path", "").endswith("/auth/google/callback"):
+                    # Uvicorn formats its access log at response start.
+                    scope["query_string"] = b""
             await send(message)
 
         try:

@@ -23,7 +23,8 @@ REGISTER_PAYLOAD = {
 def api_request(method: str, path: str, **kwargs: object) -> Response:
     async def send() -> Response:
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
+        cookies = kwargs.pop("cookies", None)
+        async with AsyncClient(transport=transport, base_url="http://test", cookies=cookies) as client:
             return await client.request(method, path, **kwargs)
 
     return asyncio.run(send())
@@ -80,6 +81,8 @@ def test_password_is_stored_as_argon2_hash(users: InMemoryUserRepository) -> Non
 
 def test_login_with_correct_password_succeeds(users: InMemoryUserRepository) -> None:
     assert register_student().status_code == 201
+    from app.core.identity_security import utcnow
+    users.get_by_email("taylor.morgan@example.edu").email_verified_at = utcnow()
 
     response = login()
 
@@ -106,6 +109,8 @@ def test_current_user_without_token_fails(users: InMemoryUserRepository) -> None
 
 def test_current_user_with_valid_token_succeeds(users: InMemoryUserRepository) -> None:
     assert register_student().status_code == 201
+    from app.core.identity_security import utcnow
+    users.get_by_email("taylor.morgan@example.edu").email_verified_at = utcnow()
     token = login().json()["access_token"]
 
     response = api_request(

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/features/auth/auth-context'
 import { AuthenticationError } from '@/features/auth/auth-service'
 import { SESSION_NOTICE_KEY } from '@/features/auth/auth-storage'
+import { GoogleButton } from '@/components/account/google-button'
 
 type LoginLocationState = {
   from?: string
@@ -16,7 +17,7 @@ type LoginLocationState = {
 }
 
 function safeDestination(path: string | undefined): string {
-  return path?.startsWith('/') && !path.startsWith('//') ? path : '/dashboard'
+  return path?.startsWith('/') && !path.startsWith('//') && !path.includes('\\') && !Array.from(path).some((character) => character.charCodeAt(0) < 32) ? path : '/dashboard'
 }
 
 export function LoginPage() {
@@ -63,7 +64,7 @@ export function LoginPage() {
         {state?.registered && (
           <div className="mb-5 flex gap-3 rounded-lg border border-success/20 bg-success-soft px-3.5 py-3 text-sm text-success" role="status">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <p>Your student account is ready. Sign in to continue.</p>
+            <p>Your student account was created. Check your email and verify it before signing in.</p>
           </div>
         )}
 
@@ -116,6 +117,11 @@ export function LoginPage() {
             {submitting ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
+        <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm text-primary">
+          <Link to="/forgot-password">Forgot password?</Link>
+          <Link to="/resend-verification" state={{ email }}>Resend verification</Link>
+        </div>
+        <div className="mt-6"><GoogleButton remember={remember} /></div>
 
         <p className="mt-7 text-center text-sm text-muted-foreground">
           New to EduVault? <Link to="/register" className="font-semibold text-primary hover:underline">Create an account</Link>

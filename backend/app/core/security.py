@@ -18,6 +18,9 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, hashed_password: str) -> bool:
+    if not hashed_password:
+        password_hash.verify(password, DUMMY_PASSWORD_HASH)
+        return False
     return password_hash.verify(password, hashed_password)
 
 
@@ -25,6 +28,8 @@ def create_access_token(
     user_id: int,
     role: UserRole,
     expires_delta: timedelta | None = None,
+    *,
+    session_id: str | None = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     expires_at = now + (
@@ -37,16 +42,17 @@ def create_access_token(
         "role": role.value,
         "iat": now,
         "exp": expires_at,
+        "sid": session_id,
     }
     return jwt.encode(payload, settings.secret_key, algorithm=JWT_ALGORITHM)
 
 
-def decode_access_token(token: str) -> tuple[int, UserRole]:
+def decode_access_token(token: str) -> tuple[int, UserRole, str]:
     payload = jwt.decode(
         token,
         settings.secret_key,
         algorithms=[JWT_ALGORITHM],
-        options={"require": ["sub", "role", "exp"]},
+        options={"require": ["sub", "role", "exp", "sid"]},
     )
     subject = payload.get("sub")
     role_value = payload.get("role")
@@ -57,5 +63,11 @@ def decode_access_token(token: str) -> tuple[int, UserRole]:
         role = UserRole(role_value)
     except ValueError as exc:
         raise InvalidTokenError("Invalid role claim") from exc
-    return int(subject), role
-
+    from uuid import UUID
+    sid = payload.get("sid")
+    try:
+        if not isinstance(sid, str) or str(UUID(sid)) != sid:
+            raise ValueError
+    except ValueError as exc:
+        raise InvalidTokenError("Invalid session claim") from exc
+    return int(subject), role, sid

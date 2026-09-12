@@ -1,4 +1,5 @@
 from app.core.enums import UserRole
+from app.core.identity_security import utcnow
 from app.core.exceptions import DuplicateEmailError
 from app.core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from app.core.validation import normalize_email
@@ -56,5 +57,6 @@ class AuthenticationService:
                 hashed_password=hash_password(password),
                 role=role,
                 is_active=True,
+                email_verified_at=utcnow() if role != UserRole.STUDENT else None,
             )
         )

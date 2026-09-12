@@ -21,6 +21,12 @@ class NotificationService:
                         target += f"?courseId={row.course_id}"
                 elif row.course_id:
                     target = f"/classes/{row.course_id}"
+                elif row.type == "lecturer_request_new" and user.role == "admin":
+                    target = "/admin/lecturer-requests"
+                elif row.type in {"lecturer_request_approved", "lecturer_request_rejected"}:
+                    target = "/settings?tab=lecturer"
+                elif row.type in {"email_verified", "password_reset", "password_changed", "sessions_revoked", "google_connected", "google_disconnected"}:
+                    target = "/settings?tab=security"
             items.append(NotificationRead(id=row.id, type=row.type, title=row.title, message=row.message,
                          target_url=target, available=target is not None, read_at=row.read_at, created_at=row.created_at))
         return Page[NotificationRead].create(items, query, total)

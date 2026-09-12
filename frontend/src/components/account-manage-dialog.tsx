@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { AdminSecuritySummary } from '@/components/account/admin-security-summary'
 import { Button } from '@/components/ui/button'
 import { ModalDialog } from '@/components/ui/modal-dialog'
 import { updateAdminUser, type AdminAccount } from '@/services/admin-users'
@@ -41,6 +42,7 @@ export function AccountManageDialog({ account, onClose, onSaved }: {
           <p className="text-xs leading-5 text-muted-foreground">Deactivation blocks login and existing sessions on their next API request. Resources and history remain intact; approved resources remain public.</p>
         </>}
         {error && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{error}</p>}
+        <AdminSecuritySummary userId={account.id} readOnly={readOnly} />
       </div>
     </ModalDialog>
   )

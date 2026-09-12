@@ -11,7 +11,7 @@ from app.api.dependencies import (
     get_user_repository,
 )
 from app.core.enums import ResourceStatus, UserRole
-from app.core.security import create_access_token
+from tests.identity_helpers import authenticated_token
 from app.main import app
 from app.models.resource import Resource
 from app.models.user import User
@@ -99,7 +99,7 @@ def context() -> RepoContext:
 
 
 def auth(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token(user.id, user.role)}"}
+    return {"Authorization": f"Bearer {authenticated_token(user)}"}
 
 
 def resource_payload(context: RepoContext, **overrides: object) -> dict[str, object]:

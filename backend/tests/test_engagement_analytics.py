@@ -14,7 +14,7 @@ from app.api.dependencies import (
     get_view_history_repository,
 )
 from app.core.enums import ResourceStatus, UserRole
-from app.core.security import create_access_token
+from tests.identity_helpers import authenticated_token
 from app.main import app
 from app.models.download_history import DownloadHistory
 from app.models.resource import Resource
@@ -44,7 +44,7 @@ def api_request(method: str, path: str, **kwargs: object) -> Response:
 
 
 def auth(user: User) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token(user.id, user.role)}"}
+    return {"Authorization": f"Bearer {authenticated_token(user)}"}
 
 
 def add_user(users: InMemoryUserRepository, role: UserRole, name: str) -> User:

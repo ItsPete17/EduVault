@@ -9,6 +9,8 @@ from app.models.user import User
 
 
 class UserRepository(Protocol):
+    def identity_repository(self): ...
+    def get_session(self, session_id: str): ...
     def get_by_id(self, user_id: int) -> User | None: ...
 
     def get_by_email(self, email: str) -> User | None: ...
@@ -20,8 +22,15 @@ class SQLAlchemyUserRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def identity_repository(self):
+        from app.repositories.identity import IdentityRepository
+        return IdentityRepository(self.db)
+
+    def get_session(self, session_id):
+        return self.identity_repository().session(session_id)
+
     def get_by_id(self, user_id: int) -> User | None:
-        return self.db.get(User, user_id)
+        return self.db.scalar(select(User).where(User.id == user_id).execution_options(populate_existing=True))
 
     def get_by_email(self, email: str) -> User | None:
         return self.db.scalar(select(User).where(User.email == email))
@@ -35,4 +44,3 @@ class SQLAlchemyUserRepository:
             raise DuplicateEmailError from exc
         self.db.refresh(user)
         return user
-

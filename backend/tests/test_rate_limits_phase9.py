@@ -14,6 +14,8 @@ def test_registration_limit_is_independent_of_login(context: FileContext, monkey
     assert limited.status_code == 429
     assert int(limited.headers["retry-after"]) >= 1 and limited.headers["x-request-id"]
     assert context.users.get_by_email("blocked@example.edu") is None
+    from app.core.identity_security import utcnow
+    context.users.get_by_email(payload["email"]).email_verified_at = utcnow()
     assert api_request("POST", "/api/v1/auth/login", data={"username": payload["email"], "password": payload["password"]}).status_code == 200
 
 

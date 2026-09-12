@@ -6,6 +6,10 @@ import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-rout
 import { AppLayout } from '@/layouts/AppLayout'
 
 const AdminCatalogPage = lazy(() => import('@/pages/AdminCatalogPage').then((module) => ({ default: module.AdminCatalogPage })))
+const AccountSettingsPage = lazy(() => import('@/pages/AccountSettingsPage').then((module) => ({ default: module.AccountSettingsPage })))
+const AccountRecoveryPage = lazy(() => import('@/pages/AccountRecoveryPage').then((module) => ({ default: module.AccountRecoveryPage })))
+const GoogleCallbackPage = lazy(() => import('@/pages/GoogleCallbackPage').then((module) => ({ default: module.GoogleCallbackPage })))
+const AdminLecturerRequestsPage = lazy(() => import('@/pages/AdminLecturerRequestsPage').then((module) => ({ default: module.AdminLecturerRequestsPage })))
 const ClassesPage = lazy(() => import('@/pages/ClassesPage').then((module) => ({ default: module.ClassesPage })))
 const CourseDetailPage = lazy(() => import('@/pages/CourseDetailPage').then((module) => ({ default: module.CourseDetailPage })))
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
@@ -42,6 +46,11 @@ export default function App() {
   return (
     <Suspense fallback={<RouteLoader />}><Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/forgot-password" element={<AccountRecoveryPage key="forgot" mode="forgot" />} />
+      <Route path="/reset-password" element={<AccountRecoveryPage key="reset" mode="reset" />} />
+      <Route path="/verify-email" element={<AccountRecoveryPage key="verify" mode="verify" />} />
+      <Route path="/resend-verification" element={<AccountRecoveryPage key="resend" mode="resend" />} />
+      <Route path="/auth/callback" element={<GoogleCallbackPage />} />
       <Route element={<GuestRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -51,6 +60,7 @@ export default function App() {
         <Route path="/resources/:resourceId" element={<ResourceDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/settings" element={<AccountSettingsPage />} />
           <Route path="/classes" element={<ClassesPage />} />
           <Route path="/classes/:courseId" element={<CourseDetailPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
@@ -72,6 +82,7 @@ export default function App() {
             <Route path="/admin/courses" element={<ClassesPage />} />
             <Route path="/admin/terms" element={<AdminTermsPage />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route path="/admin/lecturer-requests" element={<AdminLecturerRequestsPage />} />
             <Route path="/admin/reviews" element={<AdminReviewQueuePage />} />
             <Route path="/admin/reviews/:resourceId" element={<AdminReviewDetailPage />} />
           </Route>

@@ -66,3 +66,24 @@ test.each([403, 404, 409, 422, 429, 500])('API status %i remains controlled', (s
 test('network errors remain friendly', () => {
   expect(toApiError(new AxiosError('connection secret'), 'Fallback').message).toContain('API is unavailable')
 })
+
+test('verification-required login offers resend without authenticating', async () => {
+  const login = vi.fn().mockRejectedValue(new AuthenticationError('Verify your email before signing in.', 'verification_required'))
+  render(<AuthContext.Provider value={auth({ status: 'anonymous', user: null, login })}><MemoryRouter><LoginPage /></MemoryRouter></AuthContext.Provider>)
+  await userEvent.type(screen.getByLabelText('Email address'), 'student@example.edu')
+  await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'Test passphrase')
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Verify your email')
+  expect(screen.getByRole('link', { name: 'Resend verification' })).toHaveAttribute('href', '/resend-verification')
+})
+
+test('logout in another tab clears provider state', async () => {
+  vi.mocked(getCurrentUser).mockResolvedValue(account)
+  storeAccessToken('test-tab-access')
+  function Status() { return <p>{useAuth().status}</p> }
+  render(<AuthProvider><Status /></AuthProvider>)
+  await screen.findByText('authenticated')
+  act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'eduvault-logout', newValue: '1' })))
+  expect(screen.getByText('anonymous')).toBeInTheDocument()
+  expect(getStoredAccessToken()).toBeNull()
+})

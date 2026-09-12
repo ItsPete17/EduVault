@@ -5,16 +5,21 @@ from sqlalchemy.orm import Session
 
 from app.models.resource import Resource
 from app.models.user import User
+from app.models.identity import ExternalIdentity, UserSession
+from app.core.identity_security import utcnow
 from app.models.course import CourseEnrollment, CourseInstructor
 from app.schemas.admin_user import AdminUserQuery, AdminUserRead
 from app.schemas.user import UserRead
 
 
-def account_read(user: User, count: int) -> AdminUserRead:
-    return AdminUserRead(**UserRead.model_validate(user).model_dump(), owned_resource_count=count)
+def account_read(user: User, count: int, *, google=None, sessions=None) -> AdminUserRead:
+    return AdminUserRead(**UserRead.model_validate(user).model_dump(), owned_resource_count=count,
+                        has_password=user.hashed_password is not None, google_connected=google,
+                        active_session_count=sessions)
 
 
 class AdminUserRepository(Protocol):
+    def invalidate_security(self, user_id: int) -> None: ...
     def list_users(self, query: AdminUserQuery) -> tuple[list[AdminUserRead], int]: ...
     def get(self, user_id: int, *, lock: bool = False) -> User | None: ...
     def owned_count(self, user_id: int) -> int: ...
@@ -25,6 +30,12 @@ class AdminUserRepository(Protocol):
 class SQLAlchemyAdminUserRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def invalidate_security(self, user_id):
+        from app.repositories.identity import IdentityRepository
+        repo = IdentityRepository(self.db)
+        repo.revoke_sessions(user_id)
+        repo.invalidate_tokens(user_id)
 
     def list_users(self, query: AdminUserQuery) -> tuple[list[AdminUserRead], int]:
         conditions = []
@@ -43,13 +54,17 @@ class SQLAlchemyAdminUserRepository:
             .subquery()
         )
         order = (func.lower(User.full_name), User.id) if query.sort == "name" else (User.created_at.desc(), User.id.desc())
+        session_counts = select(UserSession.user_id, func.count(UserSession.id).label("active")).where(
+            UserSession.revoked_at.is_(None), UserSession.expires_at > utcnow()).group_by(UserSession.user_id).subquery()
         rows = self.db.execute(
-            select(User, func.coalesce(counts.c.owned, 0))
+            select(User, func.coalesce(counts.c.owned, 0), ExternalIdentity.id.is_not(None), func.coalesce(session_counts.c.active, 0))
             .outerjoin(counts, counts.c.uploader_id == User.id)
+            .outerjoin(ExternalIdentity, (ExternalIdentity.user_id == User.id) & (ExternalIdentity.provider == "google"))
+            .outerjoin(session_counts, session_counts.c.user_id == User.id)
             .where(*conditions).order_by(*order)
             .offset((query.page - 1) * query.size).limit(query.size)
         ).all()
-        return [account_read(user, count) for user, count in rows], total
+        return [account_read(user, count, google=google, sessions=sessions) for user, count, google, sessions in rows], total
 
     def get(self, user_id: int, *, lock: bool = False) -> User | None:
         statement = select(User).where(User.id == user_id).execution_options(populate_existing=True)

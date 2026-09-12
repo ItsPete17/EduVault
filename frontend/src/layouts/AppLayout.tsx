@@ -14,6 +14,7 @@ import {
   UsersRound,
   BookOpen,
   CalendarDays,
+  Settings,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -39,6 +40,7 @@ const roleNavigation = {
     { label: 'Review Queue', to: '/admin/reviews', icon: ClipboardCheck },
     { label: 'Catalog Management', to: '/admin/catalog', icon: ShieldCheck },
     { label: 'User Management', to: '/admin/users', icon: UsersRound },
+    { label: 'Lecturer Requests', to: '/admin/lecturer-requests', icon: ClipboardCheck },
   ],
 } satisfies Record<UserRole, { label: string; to: string; icon: typeof Files }[]>
 
@@ -97,6 +99,7 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
         { label: 'Library', to: '/library', icon: Search },
         { label: 'Saved Resources', to: '/saved-resources', icon: Bookmark },
         { label: 'Activity History', to: '/download-history', icon: History },
+        { label: 'Account Settings', to: '/settings', icon: Settings },
       ]
     : [{ label: 'Library', to: '/library', icon: Search }]
 

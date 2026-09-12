@@ -118,6 +118,24 @@ No Phase 1–8 feature was intentionally removed. Academic prose, formal use cas
 
 No Git history operation, deployment, production demo data, or formal academic-report artifact is part of this phase. The normal development database must be upgraded explicitly before using the new backend routes.
 
-## Recommended Phase 11
+## Phase 11 — Account, identity and security lifecycle
 
-First stabilize Phase 10 through the manual checklist on real browsers and representative class sizes, including keyboard/mobile/theme checks and concurrent-operation review. Resolve acceptance defects before expanding scope. A separately approved next development phase can add email verification/password recovery and session revocation, then a reviewed lecturer-application workflow. External email, OAuth, cloud storage/deployment, AI/RAG, and broader LMS features are not silently included.
+- [x] Profile/settings, verified Student registration and neutral single-use password recovery
+- [x] Development-only private email outbox, provider abstraction, throttling and configuration examples
+- [x] Current-password changes, password reset and explicit session-revocation policies
+- [x] Persistent bounded sessions, short-lived memory-only JWTs, rotating HttpOnly refresh cookies and strict replay rejection
+- [x] Remember Me server lifetimes, self/Admin session revocation, logout synchronization and stale-session/role enforcement
+- [x] Persistent Student lecturer applications, one pending request, own history/cancellation and Admin approval/rejection
+- [x] Shared course/resource role-safety checks and transactional account notifications
+- [x] Optional Google authorization-code OIDC with state/nonce/PKCE, validated claims, explicit collision-safe linking and fallback-safe unlinking
+- [x] Admin safe security summaries/recovery actions; administrator targets remain read-only
+- [x] Additive 0008 migration, verified legacy-user preservation, guarded downgrade, and disposable PostgreSQL roundtrip
+- [x] Backend signed-claim/lifecycle/concurrency/privacy tests and frontend interaction/refresh/multi-tab regression tests
+- [x] Technical API/model/setup/security documentation and expired-security-state maintenance
+- [ ] Real-browser/device acceptance and real configured Google consent flow; supported automation failed Windows initialization
+
+Email change is explicitly deferred; no unverified-address replacement is implemented. Production email, deployment/cloud storage, AI/RAG, MFA and broader LMS features remain out of scope.
+
+## Recommended Phase 12
+
+Run the Phase 1–11 manual acceptance checklist on real browsers/devices, test a local Google client with dedicated accounts, and address acceptance defects before broadening the product. A separately authorized deployment-readiness phase can then add a production EmailProvider, HTTPS/same-site deployment configuration, proxy query-log redaction and an operational review. Do not silently introduce cloud infrastructure, AI, or new LMS modules.

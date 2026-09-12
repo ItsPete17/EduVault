@@ -9,6 +9,13 @@ from app.schemas.admin_user import AdminUserQuery, AdminUserRead, AdminUserUpdat
 logger = logging.getLogger(__name__)
 
 
+def validate_role_change(users, user, new_role):
+    if new_role == "student" and user.role == UserRole.LECTURER and users.owned_count(user.id):
+        raise ConflictError("This lecturer owns resources (including archived resources). Resolve ownership before demotion; no automatic transfer is permitted.")
+    if new_role != user.role and users.course_role_conflict(user.id, new_role):
+        raise ConflictError("Resolve active teaching assignments or student enrollments before changing this account's role.")
+
+
 class AdminUserService:
     def __init__(self, users: AdminUserRepository) -> None:
         self.users = users
@@ -40,11 +47,12 @@ class AdminUserService:
         if data.role == "student" and user.role == UserRole.LECTURER and count:
             raise ConflictError("This lecturer owns resources (including archived resources). Resolve ownership before demotion; no automatic transfer is permitted.")
         if data.role is not None:
-            if data.role != user.role and self.users.course_role_conflict(user.id, data.role):
-                raise ConflictError("Resolve active teaching assignments or student enrollments before changing this account's role.")
+            validate_role_change(self.users, user, data.role)
             user.role = UserRole(data.role)
         if data.is_active is not None:
             user.is_active = data.is_active
+            if not user.is_active:
+                self.users.invalidate_security(user.id)
         user = self.users.save(user)
         logger.info("Administrator updated an account", extra={"event": "account_updated", "user_id": actor.id, "target_user_id": user.id})
         return account_read(user, count)

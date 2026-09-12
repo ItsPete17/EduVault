@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.enums import UserRole
 from app.core.security import decode_access_token
+from app.core.identity_security import utcnow
 from app.db.session import get_db
 from app.models.user import User
 from app.repositories.catalog import CatalogRepository, SQLAlchemyCatalogRepository
@@ -45,6 +46,10 @@ logger = logging.getLogger(__name__)
 
 def get_user_repository(db: Annotated[Session, Depends(get_db)]) -> UserRepository:
     return SQLAlchemyUserRepository(db)
+
+
+def get_identity_repository(users: Annotated[UserRepository, Depends(get_user_repository)]):
+    return users.identity_repository()
 
 
 def get_admin_user_repository(db: Annotated[Session, Depends(get_db)]) -> AdminUserRepository:
@@ -111,7 +116,7 @@ def get_current_user(
     users: Annotated[UserRepository, Depends(get_user_repository)],
 ) -> User:
     try:
-        user_id, _ = decode_access_token(token)
+        user_id, _, session_id = decode_access_token(token)
     except InvalidTokenError as exc:
         logger.warning(
             "Authentication rejected an invalid or expired token",
@@ -120,7 +125,9 @@ def get_current_user(
         raise authentication_error() from exc
 
     user = users.get_by_id(user_id)
-    if user is None or not user.is_active:
+    session = users.get_session(session_id)
+    if (user is None or not user.is_active or user.email_verified_at is None or
+        session is None or session.user_id != user_id or session.revoked_at is not None or session.expires_at <= utcnow()):
         logger.warning(
             "Authentication rejected an unavailable or inactive account",
             extra={
@@ -130,6 +137,7 @@ def get_current_user(
             },
         )
         raise authentication_error()
+    request.state.session_id = session_id
     return user
 
 

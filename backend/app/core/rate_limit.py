@@ -101,3 +101,9 @@ def enforce_join_rate_limit(request: Request) -> None:
 def enforce_question_rate_limit(request: Request) -> None:
     _enforce(request, scope="course-question", requests=settings.question_rate_limit_requests,
              window_seconds=settings.course_rate_limit_window_seconds)
+
+
+def enforce_account_rate_limit(request: Request) -> None:
+    _enforce(request, scope="account:" + request.url.path,
+             requests=settings.account_rate_limit_requests,
+             window_seconds=settings.account_rate_limit_window_seconds)

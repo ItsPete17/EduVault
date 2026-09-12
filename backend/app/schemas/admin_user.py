@@ -35,6 +35,9 @@ class AdminUserUpdate(BaseModel):
 
 class AdminUserRead(UserRead):
     owned_resource_count: int
+    has_password: bool
+    google_connected: bool | None = None
+    active_session_count: int | None = None
 
 
 class AdminUserPage(BaseModel):

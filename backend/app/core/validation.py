@@ -8,9 +8,10 @@ def normalize_email(email: str) -> str:
 
 
 def validate_password_length(password: str) -> str:
+    if not password.strip() or "\x00" in password:
+        raise ValueError("Password must be a non-empty passphrase without null characters")
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters")
     if len(password) > MAX_PASSWORD_LENGTH:
         raise ValueError(f"Password must be at most {MAX_PASSWORD_LENGTH} characters")
     return password
-

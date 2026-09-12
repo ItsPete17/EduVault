@@ -21,6 +21,7 @@ from sqlalchemy.engine import make_url
 from app.core.config import settings
 from app.scripts.benchmark_smoke import measure
 from app.scripts.validate_course_migration import validate_course_migration
+from app.scripts.validate_identity_migration import validate_identity_migration
 
 
 def stop_server(child: subprocess.Popen) -> None:
@@ -36,8 +37,8 @@ def stop_server(child: subprocess.Popen) -> None:
 def main() -> None:
     if settings.app_env not in {"development", "test"}:
         raise SystemExit("Release validation requires development/test configuration")
-    name = "eduvault_phase10_test_" + uuid4().hex
-    if not re.fullmatch(r"eduvault_phase10_test_[0-9a-f]{32}", name):
+    name = "eduvault_phase11_test_" + uuid4().hex
+    if not re.fullmatch(r"eduvault_phase11_test_[0-9a-f]{32}", name):
         raise SystemExit("Invalid disposable database name")
     base = make_url(settings.database_url)
     target = base.set(database=name)
@@ -87,7 +88,9 @@ def main() -> None:
             run(["-m", "alembic", "downgrade", "20260819_0005"], env)
             run(["-m", "alembic", "upgrade", "head"], env)
             run(["-m", "alembic", "check"], env)
+            run(["-m", "alembic", "downgrade", "20260912_0007"], env)
             validate_course_migration(isolated, run, env, user_id, resource_id)
+            validate_identity_migration(isolated, run, env, user_id)
             with isolated.begin() as connection:
                 assert connection.execute(text("SELECT count(*) FROM download_history")).scalar_one() == 2
                 # Remove only fixtures created above, in this new disposable DB.
