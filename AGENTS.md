@@ -61,6 +61,15 @@ EduVault is a university Digital Learning Resource Management System for student
 - Run relevant build, lint, import, migration, and test checks after changes.
 - Update documentation when routes, setup, data models, or architecture change.
 
+## Phase 12 learning safeguards
+
+- Native MP4 requests use only a short-lived, path-scoped HttpOnly media credential bound to the current PostgreSQL session/user/resource/file. Recheck current account/session and shared resource access on every range request. Never put normal access/refresh credentials in a media URL or expose private storage publicly.
+- Playback/ranges never create downloads or view events. Progress is self-scoped; max position is monotonic and completion is only an engagement hint, not attendance. Count DISTINCT current active Student enrollments in course video aggregates.
+- Index PDF/DOCX/PPTX text only through bounded isolated extraction. Never execute document instructions, follow external parts, run OCR/transcription, recursively extract ZIPs, or let extraction failure undo a valid upload. Keep derived text private and delete it with its file.
+- Assistant authorization belongs in SQL before ranked/limited retrieval and before provider invocation. Always require current approval, including for owner/Admin assistant text. Lecturer retrieval stays within owned resources and taught classes. Course discussions retain their specific course scope.
+- Keep deterministic schedule/activity/recommendation/aggregate answers independent of AI. Providers have no SQL/tools/write actions. Send only bounded authorized excerpts, never account tokens, join codes, rosters, named engagement, or historical conversations. Uploaded text is untrusted data, not authority.
+- Source IDs/locators/links come from server-authorized metadata, not the model. Render model output as escaped plain text. Retain at most twenty self-scoped answer snapshots; disable inaccessible current links without refreshing private metadata, and never replay historical context to a provider.
+
 ## Design direction
 
 Maintain a modern, clean, premium academic product: generous spacing, strong typography, restrained color, subtle borders and shadows, accessible focus states, responsive layouts, and Lucide icons. Preserve light, dark, and system themes through semantic CSS tokens. Avoid Bootstrap-like styling, neon effects, excessive gradients, emoji icons, and decorative clutter.

@@ -136,6 +136,23 @@ No Git history operation, deployment, production demo data, or formal academic-r
 
 Email change is explicitly deferred; no unverified-address replacement is implemented. Production email, deployment/cloud storage, AI/RAG, MFA and broader LMS features remain out of scope.
 
-## Recommended Phase 12
+## Prior recommendation after Phase 11 (historical)
 
 Run the Phase 1–11 manual acceptance checklist on real browsers/devices, test a local Google client with dedicated accounts, and address acceptance defects before broadening the product. A separately authorized deployment-readiness phase can then add a production EmailProvider, HTTPS/same-site deployment configuration, proxy query-log redaction and an operational review. Do not silently introduce cloud infrastructure, AI, or new LMS modules.
+
+## Phase 12 — Rich learning experience
+
+- [x] Private native MP4 full/single-range streaming and session-bound short-lived HttpOnly media credentials
+- [x] Self-scoped progress/resume/restart, bounded writes and distinct current-enrollment video aggregates
+- [x] Bounded PDF/DOCX/PPTX extraction with safe failure/retry and PostgreSQL full-text indexes
+- [x] Authorization before retrieval/provider context, live lifecycle filtering and server-built citations
+- [x] Deterministic Student schedule/activity/recommendations and Lecturer aggregate/question insights
+- [x] Optional grounded Responses adapter, disabled fallback, context/output/rate/time limits, no tools/AI writes
+- [x] Assistant route, prompts, class/resource/dashboard shortcuts, private last-twenty answers and delete
+- [x] Additive 0009 migration and preserved existing identity/course/history/review records
+- [x] Expanded backend/PostgreSQL/parser/provider and frontend interaction regressions
+- [ ] Real-browser MP4 codecs/seeking/credential expiry, mobile/keyboard/themes and configured live-provider acceptance; supported automation failed initialization
+
+## Recommended Phase 13 — Deployment readiness (not implemented)
+
+Finish manual Phase 1–12 acceptance first. Separately authorize production email, same-site HTTPS/proxy configuration and secret/log redaction, private cloud storage with range-efficient adapter methods, backup/restore drills, worker hardening, monitoring and cost controls. Reassess process-local rate limits before multiple instances. No deployment, paid provisioning or broader LMS functionality is implicitly authorized.

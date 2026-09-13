@@ -43,6 +43,23 @@ class Settings(BaseSettings):
     join_rate_limit_requests: int = Field(default=10, ge=1, le=1000)
     question_rate_limit_requests: int = Field(default=20, ge=1, le=1000)
     course_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    media_cookie_seconds: int = Field(default=300, ge=60, le=600)
+    knowledge_max_file_mb: int = Field(default=10, ge=1, le=25)
+    knowledge_max_pages: int = Field(default=150, ge=1, le=500)
+    knowledge_max_chars: int = Field(default=200000, ge=1000, le=500000)
+    knowledge_max_chunks: int = Field(default=200, ge=1, le=500)
+    knowledge_chunk_chars: int = Field(default=1600, ge=400, le=3000)
+    knowledge_timeout_seconds: int = Field(default=15, ge=1, le=30)
+    knowledge_worker_memory_mb: int = Field(default=256, ge=128, le=512)
+    ai_provider: Literal["disabled", "openai"] = "disabled"
+    ai_model: str = ""
+    ai_api_key: str = Field(default="", repr=False)
+    ai_request_timeout_seconds: int = Field(default=25, ge=1, le=60)
+    ai_max_output_tokens: int = Field(default=1000, ge=100, le=4000)
+    ai_max_context_chars: int = Field(default=12000, ge=1000, le=30000)
+    ai_top_k_resource_chunks: int = Field(default=6, ge=1, le=12)
+    ai_rate_limit_requests: int = Field(default=10, ge=1, le=100)
+    ai_rate_limit_window_seconds: int = Field(default=300, ge=1, le=3600)
 
     model_config = SettingsConfigDict(
         env_file=".env",

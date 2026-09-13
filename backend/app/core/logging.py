@@ -16,6 +16,10 @@ _EXTRA_FIELDS = (
     "resource_id",
     "file_id",
     "decision",
+    "provider",
+    "duration_ms",
+    "category",
+    "chunk_count",
 )
 
 

@@ -14,11 +14,11 @@ def validate_identity_migration(engine, run, env, user_id):
 
     before = snapshot()
     for cycle in range(2):
-        run(["-m", "alembic", "upgrade", "head"], env)
+        run(["-m", "alembic", "upgrade", "20260912_0008"], env)
         assert snapshot() == before, "Phase 11 must preserve all previous rows and roles"
         with engine.connect() as connection:
             assert connection.execute(text("SELECT count(*) FROM users WHERE email_verified_at IS NULL")).scalar_one() == 0
-        run(["-m", "alembic", "check"], env)
+        # Full schema drift is checked at the latest release head.
         if cycle == 0:
             run(["-m", "alembic", "downgrade", "20260912_0007"], env)
     # Each unsafe state must keep the latest revision intact.

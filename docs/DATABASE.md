@@ -1,5 +1,20 @@
 # Database Design
 
+## Current head — Phase 12
+
+`20260913_0009_learning_experience.py` follows `20260912_0008`. There are **30 mapped tables**. Revisions 0001–0008 are unchanged. New frozen DDL creates only additive learning tables; resources, reviews, users, courses, sessions, enrollments and histories are never rewritten. Earlier head/table counts below are historical.
+
+| Table | Fields and constraints |
+| --- | --- |
+| `media_progress` | Unique `(user_id, resource_file_id)`; first_started_at, last/max position, optional duration, last_watched_at, completed_at, created/updated timestamps. Application rejects nonfinite values and bounds positions to 24 hours; SQL nonnegative/max constraints. Atomic upsert preserves first start and max/completion. User/file FKs cascade; course removal preserves progress. File deletion removes progress, not historical downloads. |
+| `resource_knowledge_documents` | One per file; pending/ready/failed/not_supported, extractor version/time, safe error summary, SHA-256 content hash, character/chunk counts. File FK cascades. Hash/internal fields are not public API data. |
+| `resource_knowledge_chunks` | Document FK cascade; unique `(knowledge_document_id, chunk_index)`; bounded text, safe locator, timestamp, generated stored `to_tsvector('simple', text)` with GIN search index. |
+| `assistant_exchanges` | User FK cascade, question (2,000 chars), bounded response JSONB snapshot, creation timestamp, user/time index. User-row lock serializes retention to newest twenty. No sharing or Admin conversation browser. |
+
+Chunks are private derived data, not public metadata. No embeddings/vector service. Ranked PostgreSQL retrieval combines current approval, audience, membership, role and optional scope in SQL before LIMIT/provider use. Indexes may remain physically present while a resource is pending/rejected/archived but are never eligible for assistant retrieval. File deletion cascades indexes; reindex replaces chunks under the Resource lock. Historic answer JSON is already-delivered content: listing disables inaccessible links and never refreshes newly private metadata. Generation never replays saved answers.
+
+The disposable validator snapshots every column in all **26 pre-Phase-12 tables**, compares exact rows through upgrade and safe 0009→0008→0009 roundtrip, checks Alembic drift and verifies progress downgrade refusal. Downgrade also refuses while saved assistant answers exist. Otherwise derived indexes can be discarded/rebuilt. Never delete live history to force downgrade; use a reviewed backup/recovery plan. Migration does not parse/backfill old attachments; owner/Admin indexing is explicit after upgrade.
+
 EduVault uses PostgreSQL through SQLAlchemy 2. Alembic owns schema changes. The initial design keeps resource metadata separate from stored file metadata, which allows one learning resource to contain multiple files later.
 
 All persisted timestamps use PostgreSQL timezone-aware values. Application code should treat them as UTC and convert only for display.

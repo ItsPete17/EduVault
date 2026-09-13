@@ -217,6 +217,7 @@ export function DashboardPage() {
 
       <StatGrid stats={stats} loading={loading} />
       <CourseDashboard />
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5"><div><h2 className="text-sm font-semibold">Ask EduVault</h2><p className="mt-1 text-xs text-muted-foreground">Your next class, study suggestions and grounded explanations.</p></div><Button asChild variant="secondary"><Link to="/assistant">Open assistant</Link></Button></section>
       {error && (
         <div className="flex flex-col justify-between gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger sm:flex-row sm:items-center" role="alert">
           <span className="flex items-start gap-3"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {error}</span>

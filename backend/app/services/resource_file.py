@@ -98,10 +98,17 @@ class ResourceFileService:
                 file_size=staged.size,
             )
             try:
-                return self.files.create(attachment, resource)
+                result = self.files.create(attachment, resource)
             except ResourceFilePersistenceError:
                 self.storage.delete(destination_key)
                 raise
+            # SQL persistence owns indexing; in-memory repository doubles stay isolated.
+            from sqlalchemy.orm import object_session
+            db = object_session(result)
+            if db is not None:
+                from app.services.knowledge import KnowledgeService
+                KnowledgeService(db, self.storage).index_after_upload(resource.id, result.id)
+            return result
         finally:
             self.storage.delete(staged.storage_key)
 

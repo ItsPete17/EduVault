@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 from app.api.v1.endpoints import account, google_identity
+from app.api.v1.endpoints import media
+from app.api.v1.endpoints import assistant
 
 from app.api.v1.endpoints import (
     analytics,
@@ -19,6 +21,8 @@ from app.api.v1.endpoints import (
 )
 
 api_router = APIRouter()
+api_router.include_router(media.router, tags=["Secure video"])
+api_router.include_router(assistant.router, tags=["Learning assistant"])
 api_router.include_router(account.router, tags=["Account identity and security"])
 api_router.include_router(google_identity.router, tags=["Google identity"])
 api_router.include_router(teaching.router, tags=["Teaching workspace"])

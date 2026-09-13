@@ -6,6 +6,8 @@ from app.models.resource import Resource
 from app.models.resource_view_history import ResourceViewHistory
 from app.models.teaching import CourseAnnouncement, ResourceQuestion
 from app.models.user import User
+from app.models.learning import MediaProgress
+from app.models.resource_file import ResourceFile
 from app.repositories.course import search_pattern
 from app.services.resource_access import course_access_condition
 
@@ -57,7 +59,18 @@ class CourseAnalyticsRepository:
             ResourceQuestion.is_hidden.is_(False), ResourceQuestion.resource_id.in_(self.resource_ids(course_id)))) or 0
         result["announcement_count"] = self.db.scalar(select(func.count(CourseAnnouncement.id)).where(
             CourseAnnouncement.course_id == course_id, CourseAnnouncement.is_archived.is_(False))) or 0
+        result.update(self.video_totals(course_id))
         return result
+
+    def video_totals(self, course_id, resource_id=None):
+        conditions = [MediaProgress.user_id.in_(self.student_ids(course_id)),
+            ResourceFile.resource_id.in_(self.resource_ids(course_id)), ResourceFile.extension == "mp4"]
+        if resource_id:
+            conditions.append(ResourceFile.resource_id == resource_id)
+        started, completed = self.db.execute(select(func.count(func.distinct(MediaProgress.user_id)),
+            func.count(func.distinct(MediaProgress.user_id)).filter(MediaProgress.completed_at.is_not(None)))
+            .join(ResourceFile, ResourceFile.id == MediaProgress.resource_file_id).where(*conditions)).one()
+        return {"video_started_students": started, "video_completed_students": completed}
 
     def resources(self, course_id, query):
         subqueries = []

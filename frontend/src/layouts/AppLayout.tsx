@@ -97,6 +97,7 @@ function SidebarContent({ user, onNavigate, onLogout }: { user: AuthUser | null;
         { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
         ...(user.role !== 'admin' ? [{ label: 'My Classes', to: '/classes', icon: BookOpen }] : []),
         { label: 'Library', to: '/library', icon: Search },
+        { label: 'Assistant', to: '/assistant', icon: BookOpen },
         { label: 'Saved Resources', to: '/saved-resources', icon: Bookmark },
         { label: 'Activity History', to: '/download-history', icon: History },
         { label: 'Account Settings', to: '/settings', icon: Settings },

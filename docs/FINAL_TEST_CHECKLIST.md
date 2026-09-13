@@ -1,5 +1,36 @@
 # EduVault Final Manual Test Checklist
 
+## Phase 12 — Automated verification (2026-09-13)
+
+- **636 backend tests passed:** 470 isolated + 166 PostgreSQL. All 535 Phase 1–11 regressions retained, plus 101 Phase 12 cases (56 isolated + 45 PostgreSQL). Full disposable release validator exited 0; final pytest run 86.37 seconds.
+- **105 frontend tests passed across nine files**, including all 93 previous cases. Test TypeScript, oxlint and TypeScript/Vite production build passed. New tests cover disabled/scoped assistant, escaped output/server citations, history privacy/delete, cancellation/errors, credentialed token-free video/resume/queued final progress, access denial, and MP4/PDF/ZIP action separation.
+- Python compileall, pip check, **30 model mappings**, **96 OpenAPI paths**, isolated FastAPI startup, catalog idempotency, health and readiness passed. Two existing non-failing Authlib/Starlette httpx-to-httpx2 deprecation warnings remain.
+- Empty 0001→0009 migration, no Alembic drift, legacy unknown snapshots, prior-phase preservation, all 26 pre-Phase-12 table/column snapshots, safe 0009→0008→0009 and refused downgrades with progress/assistant answers passed. Revisions 0001–0008 unchanged. Normal development database was not migrated or cleared.
+- Real PostgreSQL/private-storage lifecycle passed: upload/index/review, ranges/progress/unique aggregates, assistant facts/grounded sources, removal/re-enrollment and explicit download history. Role/public/private/shared-course scope, distinct rates, extraction failure/index deletion, history retention/access loss, injection/provider failure/timeout/429 and current-account/session checks passed.
+- Bundle kB raw/gzip: main **337.45/109.62**, Assistant **8.38/2.98**, video dialog **3.15/1.48**, learning service **1.71/0.78**, Course Detail **25.80/6.33**, CSS **48.42/8.94**. No chunk warning. Build measurements are not real-device performance claims.
+- Branch `phase-12-learning-experience`; read-only Git only. No stage/commit/push/history operation or real `.env`/private-upload/credential modification. Test runs removed only their owned disposable database/private storage.
+- Browser automation could not initialize: Windows computer-use returned `orchestrator_helper_report_read_failed`, and the supported browser runtime exited. No actual video decoder/playback, screenshot, device/theme/keyboard or live-provider acceptance is claimed. No unsupported helper was used.
+
+### Phase 12 — Manual acceptance (not performed)
+
+- [ ] Back up/review the normal database, install requirements, apply 0009 and restart services. Do not run destructive tests on normal data.
+- [ ] Use matching UI/API hostnames and exact trusted origins. Watch a genuine browser-compatible MP4 as enrolled Student/instructor/Admin; check desktop/mobile controls/fullscreen.
+- [ ] Seek both directions, inspect 206/Content-Range/Content-Length, pause/resume/restart and play beyond five minutes to test credential renewal. No normal access/refresh credential may appear in the media URL/logs.
+- [ ] Confirm repeated ranges/playback create no DownloadHistory/view events, while each separate app Download records one event. Recheck PDF Preview and legacy-office/ZIP Download-only behavior.
+- [ ] Verify reopen resumes, final pause/close saves and near-end completion affects only distinct-current-student metrics. Explain that seeking can count and completion is not attendance.
+- [ ] Remove enrollment, revoke session or deactivate during playback: subsequent range/progress requests fail. Re-enroll with a current session and resume eligible content. Test archived-course access and unrelated-role denial.
+- [ ] Upload text PDF/DOCX/PPTX, inspect status and page/paragraph/slide sources, retry older files. Oversized/image-only/malformed indexing must not break downloads; no OCR/transcription.
+- [ ] Compare today/tomorrow/next against APP_TIMEZONE schedules, changed time/location and cancellations. Inactive terms/unrelated classes must be excluded.
+- [ ] Verify recent/unviewed/undownloaded/saved resources, announcements, lecturer replies and reasoned recommendations with two Student accounts, before/after removal/re-enrollment.
+- [ ] Verify Lecturer schedule/lowest-coverage/low-view/low-download/unanswered insights against current cohort aggregates; no named student engagement/roster in provider context.
+- [ ] With AI disabled/partially configured, deterministic answers/source search remain available. Only after institutional approval, test a dedicated live-provider key, grounded answers, errors/timeouts/429 and disclaimers. Never expose secrets in frontend config/screenshots/logs.
+- [ ] Test malicious file instructions/fabricated citations: only backend-authorized sources navigate, unrelated content remains inaccessible and no SQL/tools/writes are available.
+- [ ] Verify last-twenty own answers/delete; another Student/Lecturer/Admin cannot browse them. Make a source private/rename it: historical text must not refresh, current link must be unavailable, new answers cannot reuse old context.
+- [ ] Check narrow/mobile layouts, light/dark/system themes, focus/modal containment, Enter/Shift+Enter, cancel, long text and empty/loading/error states.
+- [ ] Repeat existing Phase 1–11 manual flows: identity/refresh/Google, review/private files, enrollment, schedules, Q&A, notifications, histories, Admin management and analytics.
+
+See [the 42-point Phase 12 report](PHASE12_REPORT.md) for architecture/security decisions and limitations. Deployment/cloud storage, production email, hard OS parser sandboxing, distributed quotas, transcoding, and browser/live-provider acceptance are not claimed complete.
+
 Use this checklist against a dedicated development or release-candidate environment. Record the tester, date, browser, commit/branch reference, API URL, frontend URL, and database name before starting. Never run destructive tests against a production or irreplaceable database.
 
 **Tester:**  

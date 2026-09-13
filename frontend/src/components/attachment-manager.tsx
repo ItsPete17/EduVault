@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import {
   useEffect,
+  lazy,
+  Suspense,
   useCallback,
   useRef,
   useState,
@@ -24,6 +26,7 @@ import {
 import { Link, useLocation } from 'react-router-dom'
 
 import { PdfPreviewDialog } from '@/components/pdf-preview-dialog'
+import { KnowledgeStatus } from '@/components/knowledge-status'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/auth-context'
@@ -41,6 +44,8 @@ import type {
   ResourceFilePolicy,
 } from '@/types/resource'
 
+
+const VideoPlayerDialog = lazy(() => import('@/components/video-player-dialog').then((module) => ({ default: module.VideoPlayerDialog })))
 
 const formatSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`
@@ -88,6 +93,8 @@ export function AttachmentManager({
   const [progress, setProgress] = useState(0)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [previewFile, setPreviewFile] = useState<ResourceFile | null>(null)
+  const [videoFile, setVideoFile] = useState<ResourceFile | null>(null)
+  const closeVideo = useCallback(() => setVideoFile(null), [])
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -319,6 +326,7 @@ export function AttachmentManager({
                     {canDownload ? (
                       <>
                         {attachment.extension === 'pdf' && <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewFile(attachment)}><Eye aria-hidden="true" /> Preview</Button>}
+                        {attachment.extension === 'mp4' && <Button type="button" variant="secondary" size="sm" onClick={() => setVideoFile(attachment)}><FileVideo aria-hidden="true" /> Watch</Button>}
                         <Button type="button" variant="secondary" size="sm" onClick={() => handleDownload(attachment)} disabled={downloadingId === attachment.id}>
                           {downloadingId === attachment.id ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
                           {downloadingId === attachment.id ? 'Preparing…' : 'Download'}
@@ -334,6 +342,8 @@ export function AttachmentManager({
                     )}
                   </div>
                 </div>
+                {canManage && <KnowledgeStatus resourceId={resource.id} fileId={attachment.id} />}
+                {canDownload && ['pdf', 'docx', 'pptx'].includes(attachment.extension) && resource.status === 'approved' && <Link className="mt-3 inline-block text-xs font-semibold text-primary hover:underline" to={`/assistant?resourceId=${resource.id}`}>Ask about this resource</Link>}
                 {confirmDeleteId === attachment.id && (
                   <div className="mt-3 flex flex-col justify-between gap-3 rounded-lg border border-warning/20 bg-warning-soft p-3 sm:flex-row sm:items-center">
                     <p className="text-xs leading-5 text-warning">Delete this attachment permanently? Reviewed resources return to pending.</p>
@@ -351,6 +361,7 @@ export function AttachmentManager({
         )}
       </div>
     </section>
+    {videoFile && <Suspense fallback={<p role="status">Opening video player…</p>}><VideoPlayerDialog key={videoFile.id} resourceId={resource.id} file={videoFile} onClose={closeVideo} onDownload={handleDownload} /></Suspense>}
     <PdfPreviewDialog
       resourceId={resource.id}
       file={previewFile}

@@ -2,6 +2,33 @@
 
 EduVault exposes REST/JSON under `/api/v1`. Interactive OpenAPI documentation is available at `/docs` while FastAPI is running.
 
+## Phase 12 — Learning API
+
+All following endpoints require current verified/active User and owned live PostgreSQL session. Normal endpoints use memory-held Bearer JWT; the native stream uses the dedicated media cookie instead. Shared resource policy is applied server-side. IDs are never authorization.
+
+| Method and path (under `/api/v1`) | Contract |
+| --- | --- |
+| POST `/resources/{resource_id}/files/{file_id}/stream-session` | Trusted Origin + Bearer; MP4 access/existence check. Sets `eduvault_media` HttpOnly/host-only/SameSite=Lax cookie, Secure in staging/production, scoped to exact stream path; returns `stream_path`, `expires_in` (default 300 seconds). |
+| GET `/resources/{resource_id}/files/{file_id}/stream` | Opaque media cookie only; validates bound IDs/current session/user/access on every request. Full `200`, single byte range `206`, malformed/multiple/unsatisfiable range `416` with `Content-Range: bytes */size`. Supports closed, open-ended and suffix ranges. Inline video/mp4, Content-Length, Accept-Ranges, private/no-store. No download/view event. |
+| GET `/resources/{resource_id}/files/{file_id}/progress` | Own accessible MP4 progress, or JSON null before first start. |
+| PUT `/resources/{resource_id}/files/{file_id}/progress` | `position_seconds` finite 0–86400; optional finite `duration_seconds` >0–86400; `ended` boolean hint. Reject extra fields. Clamp position to known duration, atomic unique-user/file upsert, preserve max/first-start/completion. |
+| GET `/resources/{resource_id}/files/{file_id}/knowledge` | Owner/Admin safe extraction status/time/chunk count/error summary, no raw chunks/internal paths. Existing mutation/lifecycle constraints apply. |
+| POST `/resources/{resource_id}/files/{file_id}/knowledge` | Same authorization; bounded synchronous reindex and safe status, 6 attempts/user/window. Unsupported types report not_supported. |
+| GET `/assistant/capabilities` | Generation configured flag, role-appropriate suggested questions, disclaimer, `history_mode=recent_twenty`; no provider call. |
+| POST `/assistant/query` | `{question, intent?, course_id?, resource_id?}`; 1–2000 trimmed characters, positive optional IDs, extra fields rejected. Returns response_type, answer, facts, sources, provider_used, follow_ups; stores only own last twenty answers. |
+| GET `/assistant/history` | Own last twenty immutable question/answer snapshots newest-first. Currently inaccessible source/fact URLs become null; historical text is not refreshed from current resources. No Admin cross-user browser. |
+| DELETE `/assistant/history/{exchange_id}` | Own saved answer only, 204; unknown/other user's ID 404. |
+
+Progress response fields: first_started_at, last_position_seconds, max_position_seconds, duration_seconds, last_watched_at, completed_at. A position at/above 95% of known duration marks completion; seeking can count and explicit `ended` is not trusted as independent proof. Deleting a file cascades its progress/index, but preserves Phase 9 download snapshots.
+
+Student intents: `today_classes`, `tomorrow_classes`, `next_class`, `recent_resources`, `unviewed_resources`, `undownloaded_resources`, `saved_resources`, `latest_announcements`, `recent_question_replies`, `study_recommendations`, `grounded`. Teaching-only: `course_engagement`, `low_view_resources`, `low_download_resources`, `unanswered_questions`, `question_summary`. Grounded works for all roles with current approved-content scope; lecturer scope additionally requires ownership or a current teaching assignment. Scope IDs narrow, never broaden, access. Schedule answers use APP_TIMEZONE, current active term/course, overrides and cancellations; next class searches 31 days. Recent resources means approved in the last seven days, not private upload time. Recommendations return up to five with explicit reason codes; other facts up to twelve. Low rates mean fewer than half of current active Students; no-download wording does not imply no study.
+
+Responses are `structured`, `generated`, `search_results`, or `unavailable`. Sources contain safe resource/file/course IDs when relevant, title, original filename, locator, excerpt and backend-built relative URL; never storage keys. Model output is plain text, not executable HTML or trusted citation IDs. Disabled/unconfigured provider returns facts/source results; no relevant text skips generation; timeout/error returns safe unavailable with authorized sources. Rate limit returns 429 with Retry-After. New queries never include old history context. Current access is checked again by destination endpoints after clicking a source.
+
+Course analytics adds `video_started_students` and `video_completed_students`: DISTINCT active enrolled Student users across currently approved COURSE resources with MP4 attachments. The cohort denominator is `active_students`; views/downloads remain separate. Instructor/Admin-only aggregate access is unchanged. No named-video endpoint was added.
+
+Same-site deployment is required; Origin is exact-checked for credential issuance and present stream Origins, cross-site Fetch Metadata is denied. CORS credentials remain explicit. Credentials expire and are renewed by the player before expiry; revoked sessions/account/course access fail subsequent requests, not bytes already transferred. `HEAD`, multipart ranges, transcoding, CDN tokens and resumable HTTP validators are not implemented.
+
 ## Authentication and authorization
 
 Login uses the OAuth2 password flow and returns a signed HS256 JWT. Protected requests send:

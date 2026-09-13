@@ -22,7 +22,7 @@ class ScheduleRepository:
         return self.db.scalar(select(CourseScheduleOverride).where(
             CourseScheduleOverride.schedule_id == schedule_id, CourseScheduleOverride.date == on_date))
 
-    def upcoming_rules(self, user, start_date, end_date, course_id=None):
+    def upcoming_rules(self, user, start_date, end_date, course_id=None, *, active_only=False):
         conditions = [
             CourseSchedule.is_active.is_(True),
             CourseSchedule.effective_start_date <= end_date,
@@ -33,6 +33,8 @@ class ScheduleRepository:
             conditions.append(Course.status == "active")
         else:
             conditions.append(Course.id == course_id)
+        if active_only:
+            conditions.extend([Course.status == "active", Course.term.has(is_active=True)])
         return list(self.db.scalars(select(CourseSchedule).join(Course).where(*conditions)
             .options(joinedload(CourseSchedule.course),
                      selectinload(CourseSchedule.overrides.and_(

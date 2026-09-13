@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.scripts.benchmark_smoke import measure
 from app.scripts.validate_course_migration import validate_course_migration
 from app.scripts.validate_identity_migration import validate_identity_migration
+from app.scripts.validate_learning_migration import validate_learning_migration
 
 
 def stop_server(child: subprocess.Popen) -> None:
@@ -37,8 +38,8 @@ def stop_server(child: subprocess.Popen) -> None:
 def main() -> None:
     if settings.app_env not in {"development", "test"}:
         raise SystemExit("Release validation requires development/test configuration")
-    name = "eduvault_phase11_test_" + uuid4().hex
-    if not re.fullmatch(r"eduvault_phase11_test_[0-9a-f]{32}", name):
+    name = "eduvault_phase12_test_" + uuid4().hex
+    if not re.fullmatch(r"eduvault_phase12_test_[0-9a-f]{32}", name):
         raise SystemExit("Invalid disposable database name")
     base = make_url(settings.database_url)
     target = base.set(database=name)
@@ -91,6 +92,7 @@ def main() -> None:
             run(["-m", "alembic", "downgrade", "20260912_0007"], env)
             validate_course_migration(isolated, run, env, user_id, resource_id)
             validate_identity_migration(isolated, run, env, user_id)
+            validate_learning_migration(isolated, run, env, user_id)
             with isolated.begin() as connection:
                 assert connection.execute(text("SELECT count(*) FROM download_history")).scalar_one() == 2
                 # Remove only fixtures created above, in this new disposable DB.
@@ -127,6 +129,8 @@ def main() -> None:
                 assert "/api/v1/admin/users/{user_id}" in specification["paths"]
                 assert "/api/v1/courses/{course_id}/resources/{resource_id}/engagement" in specification["paths"]
                 assert "/api/v1/notifications" in specification["paths"]
+                assert "/api/v1/assistant/query" in specification["paths"]
+                assert "/api/v1/resources/{resource_id}/files/{file_id}/stream" in specification["paths"]
                 assert client.get(root + "/api/v1/admin/users").status_code == 401
                 import json
                 timings = measure(client, root + "/api/v1", 5)

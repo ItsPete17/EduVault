@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 
 import { GuestRoute, ProtectedRoute, RoleRoute } from '@/features/auth/auth-route'
 import { AppLayout } from '@/layouts/AppLayout'
+const AssistantPage = lazy(() => import('@/pages/AssistantPage').then((module) => ({ default: module.AssistantPage })))
 
 const AdminCatalogPage = lazy(() => import('@/pages/AdminCatalogPage').then((module) => ({ default: module.AdminCatalogPage })))
 const AccountSettingsPage = lazy(() => import('@/pages/AccountSettingsPage').then((module) => ({ default: module.AccountSettingsPage })))
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/resources/:resourceId" element={<ResourceDetailPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/settings" element={<AccountSettingsPage />} />
           <Route path="/classes" element={<ClassesPage />} />
           <Route path="/classes/:courseId" element={<CourseDetailPage />} />

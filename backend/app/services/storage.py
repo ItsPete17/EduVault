@@ -52,6 +52,46 @@ class StorageService(ABC):
         """Return whether the configured storage backend is currently usable."""
         return True
 
+    def get_size(self, storage_key: str) -> int:
+        """Object length without reading its contents; cloud backends may use HEAD."""
+        with self.open(storage_key) as stream:
+            return stream.seek(0, 2)
+
+    def open_range(self, storage_key: str, start: int, length: int):
+        """Open now, then yield at most length bytes. Implementable by object stores."""
+        if start < 0 or length < 0:
+            raise ValueError("Invalid byte range")
+        stream = self.open(storage_key)
+        try:
+            stream.seek(start)
+        except Exception:
+            stream.close()
+            raise
+        return BoundedRead(stream, length)
+
+
+class BoundedRead:
+    """Closable iterator: also closed by response cleanup on early disconnect."""
+    def __init__(self, stream: BinaryIO, length: int):
+        self.stream, self.remaining = stream, length
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.remaining <= 0:
+            self.close()
+            raise StopIteration
+        chunk = self.stream.read(min(self.remaining, CHUNK_SIZE))
+        if not chunk:
+            self.close()
+            raise StopIteration
+        self.remaining -= len(chunk)
+        return chunk
+
+    def close(self):
+        self.stream.close()
+
 
 class LocalStorageService(StorageService):
     def __init__(self, base_path: Path) -> None:

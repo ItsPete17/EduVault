@@ -13,11 +13,20 @@ import { auth, account, resource, file } from './fixtures'
 vi.mock('@/services/resources', () => ({ getResource: vi.fn() }))
 vi.mock('@/services/resource-files', () => ({ getResourceFiles: vi.fn(), getResourceFilePolicy: vi.fn(), uploadResourceFile: vi.fn(), downloadResourceFile: vi.fn(), deleteResourceFile: vi.fn(), previewResourceFile: vi.fn() }))
 vi.mock('@/services/reviews', () => ({ getResourceReviews: vi.fn(), reviewResource: vi.fn() }))
+vi.mock('@/services/learning', () => ({ knowledgeStatus: vi.fn().mockResolvedValue({status:'ready',chunk_count:1,error_summary:null}) }))
 beforeEach(() => {
   vi.mocked(getResource).mockResolvedValue({ ...resource, status: 'pending' })
   vi.mocked(getResourceFiles).mockResolvedValue([file])
   vi.mocked(getResourceFilePolicy).mockResolvedValue({ allowedExtensions: ['pdf'], maxUploadSizeBytes: 100, maxUploadSizeMb: 1 })
   vi.mocked(getResourceReviews).mockResolvedValue([])
+})
+
+test.each(['mp4','pdf','zip'])('%s keeps the correct separate attachment actions', async (extension) => {
+  vi.mocked(getResourceFiles).mockResolvedValue([{...file,extension,originalFilename:`lesson.${extension}`}])
+  render(<AuthContext.Provider value={auth()}><MemoryRouter><AttachmentManager resource={resource} canManage={false} /></MemoryRouter></AuthContext.Provider>)
+  expect(await screen.findByRole('button',{name:'Download'})).toBeInTheDocument()
+  expect(Boolean(screen.queryByRole('button',{name:'Watch'}))).toBe(extension==='mp4')
+  expect(Boolean(screen.queryByRole('button',{name:'Preview'}))).toBe(extension==='pdf')
 })
 test('reject dialog requires meaningful reason and blocks duplicate submit', async () => {
   vi.mocked(reviewResource).mockReturnValue(new Promise(() => {}))

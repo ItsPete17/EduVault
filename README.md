@@ -463,8 +463,32 @@ New lazy routes: `/settings?tab=profile|security|accounts|lecturer`, `/forgot-pa
 
 Run `python -m app.scripts.validate_release` for disposable PostgreSQL migration/legacy/concurrency/lifecycle tests, and frontend `npm run test:run`, `npm run lint`, `npm run build`. See the Phase 11 record in [FINAL_TEST_CHECKLIST](docs/FINAL_TEST_CHECKLIST.md). The supported Windows computer/browser runtimes failed during initialization; no browser acceptance is claimed. Actual Google consent, multi-device behavior, mobile/keyboard/theme checks and private-email handling remain user-run checklist items. Email change, a production email provider, cloud deployment/storage, MFA, video streaming, AI/RAG, and broader LMS workflows are not included.
 
-### Current automated verification — Phase 11
+### Historical automated verification — Phase 11
 
 **535 backend tests passed** (414 isolated + 121 PostgreSQL), **93 frontend tests passed**, clean lint and TypeScript/Vite build. Python compilation, pip check, 26 model mappings and 88 OpenAPI paths passed. Disposable migration/bootstrap/preservation/safe-roundtrip/concurrency checks and FastAPI startup/health/readiness passed; normal development data was not changed.
 
 Main JS: **337.09 kB (109.51 kB gzip)**; lazy Settings: **9.23 kB (3.20 gzip)**; Recovery: **3.09 kB (1.41 gzip)**. Two upstream httpx-to-httpx2 deprecation warnings remain non-failing. See [the validation record and unchecked manual acceptance](docs/FINAL_TEST_CHECKLIST.md) for exact scope and limitations. Email change is explicitly deferred; actual Google/browser/device acceptance remains manual.
+
+## Phase 12 — Secure video and grounded learning assistant
+
+Current verification: **636 backend tests** (470 isolated + 166 PostgreSQL) and **105 frontend tests** pass; clean lint/build/import/dependency/migration checks. All prior regressions retained. Real browser/live-provider acceptance remains manual because supported browser tooling failed initialization.
+
+Phase 12 supersedes earlier statements that video streaming and AI are deferred. React → versioned FastAPI REST → PostgreSQL/private storage remains unchanged. See [the Phase 12 implementation report](docs/PHASE12_REPORT.md), [API](docs/API.md), [database](docs/DATABASE.md), and [manual acceptance](docs/FINAL_TEST_CHECKLIST.md).
+
+### Local upgrade and use
+
+After reviewing/backing up your own database, install `backend/requirements.txt` into the backend virtual environment and run `python -m alembic upgrade head` from `backend`. Head is `20260913_0009`. This phase's automated validation migrates only disposable test databases, not your development database. Restart FastAPI/Vite. Keep Vite and the API on the same hostname (`127.0.0.1` on both, or `localhost` on both), with exact CORS origins. Existing attachments are not eagerly indexed by migration: owners/Admins can use **Index text** on Resource Detail. New uploads are indexed automatically when supported.
+
+MP4 attachments now have **Watch** and a separate **Download** action. The native player supports seek, resume, restart, pause and fullscreen browser controls. A short-lived encrypted HttpOnly media cookie authorizes each range request against the current session and resource policy. URLs contain no JWT or refresh secret. Browser-supported codecs are required; MP4 container validation does not transcode or guarantee codec compatibility. Seek/completion can be client-reported, so video analytics are not attendance.
+
+Open **Assistant** from navigation/dashboard or **Ask about this resource/class** from the learning workspace. Student schedule, announcements, new/unviewed/undownloaded/saved resources, lecturer replies and reasoned study suggestions work with `AI_PROVIDER=disabled` (default). Lecturer insights use authorized class aggregates and questions. `/assistant?courseId=…&resourceId=…` narrows server-side retrieval. Every new question is independent. The last twenty answers are stored privately as snapshots and can be deleted; old context is never replayed to AI.
+
+### Optional AI and privacy
+
+To enable grounded explanations, set `AI_PROVIDER=openai`, `AI_MODEL` to a Responses-compatible model available to your account, and `AI_API_KEY` in the **untracked backend environment only**. Both model/key must be present; partial configuration stays gracefully unavailable. No credential belongs in any `VITE_*` variable. No real provider was contacted during automated validation.
+
+The adapter uses the fixed Responses endpoint with `store=false`, no tools, a 25-second deadline, 1,000 output-token default and bounded context. This is not a promise of zero provider retention: review provider policies and university data-processing consent before enabling it. It transmits the question and selected authorized document/question text with safe source titles/locators. EduVault does not add user names, emails, rosters, join codes or histories, but user-authored questions/documents may themselves contain personal information; no automatic PII scrubber is claimed. Leave generation disabled if external processing is not approved. Missing sources produce an honest no-evidence result, never an uncited general answer.
+
+PDF/DOCX/PPTX extraction runs in at most two synchronous isolated child processes per application process. Defaults: 10 MiB file, 150 PDF pages/slides, 200,000 text characters, 200 chunks of 1,600 characters with 120-character overlap, 15 seconds, monitored 256 MiB worker RSS. ZIP container/XML expansion is separately bounded. RSS monitoring is not a hard OS sandbox; transient overshoot is possible. Failure leaves upload/download intact and offers owner/Admin retry. Legacy DOC/PPT, ZIP, MP4, image-only documents, OCR and transcription are not indexed.
+
+Generation defaults to 10 requests/user/300 seconds; deterministic answers 120, reindex 6, media credential issuance 30, and progress writes 120 in that same configured window. Limits are dependency-free/process-local, reset on restart and do not coordinate multiple workers. There is no background indexing queue, embedding service, vector database, model-generated SQL, remote file retrieval, or AI write operation. All Phase 1–11 safeguards remain in force.

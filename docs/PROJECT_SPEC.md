@@ -1,5 +1,19 @@
 # EduVault Project Specification
 
+## Current extension — Phase 12
+
+This section supersedes older video/AI exclusions below. The architecture stays React/Vite/TypeScript → versioned FastAPI REST → PostgreSQL/private storage, without microservices.
+
+- Secure MP4 native playback with full/single-range streaming, seeking, credential renewal, resume/restart. A dedicated encrypted short-lived path-scoped HttpOnly cookie binds existing session/user/resource/file; every request reloads authority. No normal JWT/refresh secret in URLs or public upload directory. Explicit Download alone records DownloadHistory; playback records neither views nor downloads.
+- Self-scoped atomic progress and DISTINCT active enrolled Student class video aggregates. A 95% position is only an engagement hint; seeking can count and positions are client-reported. Removed membership prevents progress/stream access; historical progress survives re-enrollment.
+- Bounded PDF/DOCX/PPTX text indexing in isolated synchronous workers. Safe owner/Admin status/retry; failure cannot undo valid upload/download. Unsupported/image-only files are not sent to OCR/transcription. Derived text stays private, cascades with file deletion and requires live approval/access at retrieval.
+- Read-only Assistant route with role-specific prompts, Course/Resource scope, server source cards, escaped plain text, cancel/loading/error/disabled states, private recent answers, and modest dashboard/class/resource shortcuts. Existing dashboard/PDF behavior remains.
+- Deterministic Student schedules/overrides/cancellations, approved recent/unviewed/undownloaded/saved resources, announcements, lecturer replies and explicit-reason recommendations. Lecturers get current teaching schedules, authorized aggregate engagement/low-view/low-download and unanswered questions. No named student engagement is sent externally.
+- PostgreSQL ranked full-text retrieval after SQL authorization, bounded top-k/serialized context. Optional provider-neutral interface and Responses adapter. Disabled mode remains useful; no tools, AI writes, model SQL, remote retrieval, provider conversations or automatic model calls.
+- Last twenty independent question/answer snapshots per user, with delete and access-checked links. Full threaded conversations/sharing/rename/provider memory are not implemented. Previously delivered historical text can remain without refreshing inaccessible metadata.
+
+See README for configuration/privacy/limits, API and DATABASE for contracts, PHASE12_REPORT for evidence, and FINAL_TEST_CHECKLIST for unchecked browser acceptance. Cloud deployment/storage, production email, antivirus, transcoding, OCR, transcription, grades, attendance, assessments, private messaging and autonomous AI remain out of scope.
+
 ## Problem
 
 University learning materials are often spread across email, chat groups, course portals, and personal drives. Students struggle to locate the latest trusted version, lecturers lack one consistent publishing workflow, and administrators have limited oversight of shared academic files.

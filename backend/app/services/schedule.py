@@ -56,14 +56,14 @@ class ScheduleService:
         self.courses.courses.commit(row)
         return {"id": row.id, "date": row.date, "status": row.status}
 
-    def upcoming(self, user, *, start_date=None, days=7, course_id=None, limit=100):
+    def upcoming(self, user, *, start_date=None, days=7, course_id=None, limit=100, active_only=False):
         if course_id is not None:
             self.courses.require(user, course_id)
         zone = ZoneInfo(settings.app_timezone)
         now = datetime.now(zone)
         start = start_date or now.date()
         end = start + timedelta(days=days - 1)
-        rules = self.schedules.upcoming_rules(user, start, end, course_id)
+        rules = self.schedules.upcoming_rules(user, start, end, course_id, active_only=True) if active_only else self.schedules.upcoming_rules(user, start, end, course_id)
         if len(rules) > 500:
             raise ConflictError("Narrow the schedule window or choose one class")
         sessions = []
