@@ -1,8 +1,12 @@
 # EduVault Project Specification
 
-## Current extension — Phase 12
+## Current implementation — Phase 13
 
-This section supersedes older video/AI exclusions below. The architecture stays React/Vite/TypeScript → versioned FastAPI REST → PostgreSQL/private storage, without microservices.
+Phase 13 migrates the complete retained product to Node.js/TypeScript/NestJS and Prisma, without adding LMS scope or changing the React client. Active backend source is `backend-node/`; `backend/` remains frozen FastAPI reference. Existing PostgreSQL 0009 data is adopted manually after backup and stopped writers; fresh installation uses Prisma alone. See [Phase 13 report](PHASE13_REPORT.md) for evidence and unverified manual acceptance.
+
+## Retained learning extension — Phase 12
+
+This section supersedes older video/AI exclusions below. The architecture is React/Vite/TypeScript → versioned NestJS REST → Prisma/PostgreSQL/private storage, without microservices.
 
 - Secure MP4 native playback with full/single-range streaming, seeking, credential renewal, resume/restart. A dedicated encrypted short-lived path-scoped HttpOnly cookie binds existing session/user/resource/file; every request reloads authority. No normal JWT/refresh secret in URLs or public upload directory. Explicit Download alone records DownloadHistory; playback records neither views nor downloads.
 - Self-scoped atomic progress and DISTINCT active enrolled Student class video aggregates. A 95% position is only an engagement hint; seeking can count and positions are client-reported. Removed membership prevents progress/stream access; historical progress survives re-enrollment.
@@ -96,13 +100,13 @@ React + Vite + TypeScript
            |
            | REST / JSON at /api/v1
            v
-       FastAPI
+       NestJS / Prisma
         /    \
        v      v
 PostgreSQL   Private file storage
 ```
 
-The system is a modular monolith, not a microservice system. FastAPI controls every physical-file download; the local storage directory is never mounted publicly. PostgreSQL stores attachment metadata while generated UUID filenames and bytes remain behind the storage service boundary, allowing a future S3-compatible implementation without changing resource business logic.
+The system is a modular monolith, not a microservice system. NestJS controls every physical-file download; the local storage directory is never mounted publicly. PostgreSQL stores attachment metadata while generated UUID filenames and bytes remain behind the storage service boundary, allowing a future S3-compatible implementation without changing resource business logic.
 
 Phase 4 accepts PDF, legacy Word/PowerPoint, OOXML Word/PowerPoint, ZIP, and MP4 files. It performs extension, declared-MIME, and structure/signature checks while streaming through temporary storage. Antivirus scanning and video streaming remain outside the current scope.
 

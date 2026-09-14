@@ -1,0 +1,55 @@
+import { parseSettings } from '../src/config/settings';
+import { canonicalDefinition } from '../scripts/lib/schema';
+import { referenceEnvironment } from '../scripts/lib/disposable';
+import fs = require('node:fs');
+
+describe('runtime configuration', () => {
+  test('disposable validation honors a private-file test URL and explicit process overrides', () => {
+    const saved = process.env;
+    process.env = { ...saved,APP_ENV: 'test' };
+    delete process.env.DATABASE_URL; delete process.env.TEST_DATABASE_URL;
+    const exists = jest.spyOn(fs,'existsSync').mockReturnValue(true);
+    const read = jest.spyOn(fs,'readFileSync').mockReturnValue('DATABASE_URL=postgresql://localhost/normal\nTEST_DATABASE_URL=postgresql://localhost/dedicated');
+    try {
+      expect(referenceEnvironment().DATABASE_URL).toBe('postgresql://localhost/dedicated');
+      process.env.DATABASE_URL = 'postgresql://localhost/explicit';
+      expect(referenceEnvironment().DATABASE_URL).toBe('postgresql://localhost/explicit');
+      process.env.TEST_DATABASE_URL = 'postgresql://localhost/test-override';
+      expect(referenceEnvironment().DATABASE_URL).toBe('postgresql://localhost/test-override');
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally { read.mockRestore(); exists.mockRestore(); process.env = saved; }
+  });
+  test('retains convenient development defaults', () => {
+    const settings = parseSettings({});
+    expect(settings.emailBackend).toBe('development');
+    expect(settings.apiV1Prefix).toBe('/api/v1');
+    expect(settings.accessTokenExpireMinutes).toBe(15);
+  });
+  test.each([
+    { CORS_ORIGINS: '["*"]' }, { CORS_ORIGINS: 'invalid' }, { CORS_ORIGINS: '[]' },
+    { CORS_ORIGINS: '["https://example.edu/private"]' }, { CORS_ORIGINS: '["https://user:secret@example.edu"]' },
+    { DATABASE_URL: 'mysql://private:secret@localhost/db' }, { DATABASE_URL: 'postgresql+psycopg://host/db' },
+    { STORAGE_PATH: '.' }, { EMAIL_OUTBOX_PATH: '.' }, { APP_TIMEZONE: 'Invalid/Timezone' },
+    { APP_ENV: 'production' }, { APP_ENV: 'production', SECRET_KEY: 'a'.repeat(40), APP_TIMEZONE: 'UTC', EMAIL_BACKEND: 'development' },
+    { GOOGLE_CLIENT_ID: 'configured-alone' }, { ACCESS_TOKEN_EXPIRE_MINUTES: '61' },
+  ])('rejects invalid configuration without values: %p', environment => {
+    expect(() => parseSettings(environment)).toThrow('Invalid configuration');
+    try { parseSettings(environment); } catch (error) { expect(String(error)).not.toContain('private:secret'); }
+  });
+  test('production must be explicit and disables development email', () => {
+    expect(parseSettings({ APP_ENV: 'production', SECRET_KEY: 'a'.repeat(40), APP_TIMEZONE: 'Asia/Bangkok' }).emailBackend).toBe('disabled');
+  });
+  test('normalizes exact origins and booleans', () => {
+    const settings = parseSettings({ CORS_ORIGINS: '[" https://example.edu/ ","https://example.edu"]', RATE_LIMIT_ENABLED: 'false' });
+    expect(settings.corsOrigins).toEqual(['https://example.edu']);
+    expect(settings.rateLimitEnabled).toBe(false);
+  });
+});
+describe('schema comparison normalization', () => {
+  test('only normalizes the lossless PostgreSQL dump string-array cast', () => {
+    expect(canonicalDefinition("CHECK (status::text = ANY (ARRAY['pending'::character varying::text, 'ready'::character varying::text]))"))
+      .toBe("CHECK (status::text = ANY (ARRAY['pending'::character varying, 'ready'::character varying]::text[]))");
+  });
+  test.each(["CHECK (x > 0)", "CHECK (status = 'private')", "ARRAY[1::integer]::text[]", "ARRAY['x'::varchar(20)]::text[]"])(
+    'does not broadly erase SQL differences: %s', expression => expect(canonicalDefinition(expression)).toBe(expression));
+});

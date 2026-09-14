@@ -1,0 +1,84 @@
+import { GoogleProvider } from '../src/auth/google.provider';
+import { tokenDigest } from '../src/auth/security';
+import { Configuration } from '../src/config/settings';
+import { isolated, origin, passphrase } from './support/context';
+import { fixture } from './support/resource-fixture';
+
+const oauthCookie = (response: { headers: Record<string,unknown> }) => (response.headers['set-cookie'] as string[]).find(value => value.startsWith('eduvault_oauth='))!.split(';')[0]!;
+const refreshCookie = (response: { headers: Record<string,unknown> }) => (response.headers['set-cookie'] as string[]).find(value => value.startsWith('eduvault_refresh='))!.split(';')[0]!;
+describe('transactional Google identity lifecycle', () => {
+  jest.setTimeout(120000);
+  afterEach(() => jest.restoreAllMocks());
+  test('attempts are cookie-bound and single-use, new users remain Students, matching emails never auto-link', () => isolated(async context => {
+    const f = await fixture(context), settings = context.app.get(Configuration).value;
+    await context.api.get('/api/v1/auth/google/config').expect(200,{ enabled: false });
+    await context.api.post('/api/v1/auth/google/start').set('Origin',origin).send({}).expect(503);
+    settings.googleClientId = 'synthetic-google-client'; settings.googleClientSecret = 'synthetic-google-secret';
+    settings.googleRedirectUri = 'http://localhost:8000/api/v1/auth/google/callback';
+    await context.api.post('/api/v1/auth/google/start').send({}).expect(403);
+    const start = () => context.api.post('/api/v1/auth/google/start').set('Origin',origin).send({ remember_me: true }).expect(200);
+    const callback = (state: string,cookie: string) => context.api.get('/api/v1/auth/google/callback').query({ state,code: 'synthetic-code' }).set('Cookie',cookie).expect(303);
+    const provider = context.app.get(GoogleProvider);
+    const exchange = jest.spyOn(provider,'exchange').mockResolvedValue({ subject: 'new-google',email: 'newgoogle@example.edu',name: 'New Google Student' });
+    const begun = await start(), state = new URL(begun.body.authorization_url).searchParams.get('state')!;
+    expect(String(begun.headers['set-cookie'])).toMatch(/HttpOnly/); expect(String(begun.headers['set-cookie'])).toContain('Path=/api/v1/auth/google');
+    const attempt = await context.database.oauth_attempts.findUniqueOrThrow({ where: { state_hash: tokenDigest(state,'oauth_state') } });
+    expect(JSON.stringify(attempt)).not.toContain(state);
+    expect((await callback(state+'tampered',oauthCookie(begun))).headers.location).toContain('result=failed');
+    expect(exchange).not.toHaveBeenCalled();
+    const signed = await callback(state,oauthCookie(begun));
+    expect(signed.headers.location).toBe(settings.frontendUrl+'/auth/callback?result=signed_in');
+    expect(signed.headers.location).not.toMatch(/token|synthetic-code/);
+    const user = await context.database.users.findUniqueOrThrow({ where: { email: 'newgoogle@example.edu' } });
+    expect(user).toMatchObject({ role: 'student',hashed_password: null,is_active: true }); expect(user.email_verified_at).not.toBeNull();
+    const refreshed = await context.api.post('/api/v1/auth/refresh').set('Origin',origin).set('Cookie',refreshCookie(signed)).expect(200);
+    const profile = await context.api.get('/api/v1/account').auth(refreshed.body.access_token,{ type: 'bearer' }).expect(200);
+    expect(profile.body).toMatchObject({ role: 'student',google_connected: true,has_password: false });
+    expect((await callback(state,oauthCookie(begun))).headers.location).toContain('result=failed'); expect(exchange).toHaveBeenCalledTimes(1);
+    exchange.mockResolvedValueOnce({ subject: 'matching-email',email: 'student@example.edu',name: 'Must not replace account' });
+    const match = await start(), matchState = new URL(match.body.authorization_url).searchParams.get('state')!;
+    expect((await callback(matchState,oauthCookie(match))).headers.location).toContain('result=existing_account');
+    expect(await context.database.external_identities.count({ where: { user_id: f.studentId } })).toBe(0);
+    // A failed provider exchange consumes its attempt too; retry cannot replay.
+    exchange.mockRejectedValueOnce(new Error('synthetic-provider-secret'));
+    const failed = await start(), failedState = new URL(failed.body.authorization_url).searchParams.get('state')!;
+    expect((await callback(failedState,oauthCookie(failed))).headers.location).toContain('result=failed');
+    const count = exchange.mock.calls.length;
+    await callback(failedState,oauthCookie(failed)); expect(exchange).toHaveBeenCalledTimes(count);
+    // Concurrent callback requests produce only one outbound exchange/session.
+    const concurrent = await start(), concurrentState = new URL(concurrent.body.authorization_url).searchParams.get('state')!;
+    const results = await Promise.all([callback(concurrentState,oauthCookie(concurrent)),callback(concurrentState,oauthCookie(concurrent))]);
+    expect(results.map(result => result.headers.location!.split('result=')[1]).sort()).toEqual(['failed','signed_in']);
+    expect(exchange).toHaveBeenCalledTimes(count+1);
+    await context.database.users.update({ where: { id: user.id },data: { is_active: false } });
+    const inactive = await start(), inactiveState = new URL(inactive.body.authorization_url).searchParams.get('state')!;
+    expect((await callback(inactiveState,oauthCookie(inactive))).headers.location).toContain('result=failed');
+    expect((await context.database.users.findUniqueOrThrow({ where: { id: user.id } })).is_active).toBe(false);
+  }));
+  test('linking reauthenticates both accounts and rechecks the initiating session after outbound I/O', () => isolated(async context => {
+    const f = await fixture(context), settings = context.app.get(Configuration).value;
+    settings.googleClientId = 'synthetic-google-client'; settings.googleClientSecret = 'synthetic-google-secret'; settings.googleRedirectUri = 'http://localhost:8000/api/v1/auth/google/callback';
+    const start = (body: object,token?: string) => { const request = context.api.post('/api/v1/auth/google/start').set('Origin',origin).send(body); return token ? request.auth(token,{ type: 'bearer' }) : request; };
+    await start({ purpose: 'link' }).expect(401);
+    await start({ purpose: 'login' },f.lecturer).expect(409);
+    await start({ purpose: 'link' },f.lecturer).expect(400);
+    const provider = context.app.get(GoogleProvider);
+    const exchange = jest.spyOn(provider,'exchange').mockResolvedValue({ subject: 'linked-lecturer',email: 'different-google@example.edu',name: 'Do not replace lecturer' });
+    const begun = await start({ purpose: 'link',current_password: passphrase },f.lecturer).expect(200), state = new URL(begun.body.authorization_url).searchParams.get('state')!;
+    const linked = await context.api.get('/api/v1/auth/google/callback').query({ state,code: 'synthetic-code' }).set('Cookie',oauthCookie(begun)).expect(303);
+    expect(linked.headers.location).toContain('result=connected'); expect(String(linked.headers['set-cookie'])).not.toContain('eduvault_refresh=');
+    const lecturer = await context.database.users.findUniqueOrThrow({ where: { id: f.lecturerId } });
+    expect(lecturer).toMatchObject({ role: 'lecturer',email: 'lecturer@example.edu',full_name: 'lecturer' });
+    expect(await context.database.notifications.count({ where: { user_id: f.lecturerId,type: 'google_connected' } })).toBe(1);
+    const second = await start({ purpose: 'link',current_password: passphrase },f.student).expect(200), secondState = new URL(second.body.authorization_url).searchParams.get('state')!;
+    exchange.mockImplementationOnce(async () => {
+      const attempt = await context.database.oauth_attempts.findUniqueOrThrow({ where: { state_hash: tokenDigest(secondState,'oauth_state') } });
+      expect(attempt.consumed_at).not.toBeNull();
+      await context.database.user_sessions.update({ where: { id: attempt.session_id! },data: { revoked_at: new Date() } });
+      return { subject: 'student-proof',email: 'studentproof@example.edu',name: 'Student proof' };
+    });
+    const revoked = await context.api.get('/api/v1/auth/google/callback').query({ state: secondState,code: 'synthetic-code' }).set('Cookie',oauthCookie(second)).expect(303);
+    expect(revoked.headers.location).toContain('result=failed');
+    expect(await context.database.external_identities.count({ where: { user_id: f.studentId } })).toBe(0);
+  }));
+});

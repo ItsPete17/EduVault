@@ -567,3 +567,37 @@ Automated test results are recorded separately; every item below intentionally r
 - Git/environment: branch `phase-11-account-identity`; only read-only Git inspection, no staging/history operations or commit/push. Revisions 0001–0007 unchanged. Environment/private outbox/uploads remain ignored and untracked (only the existing storage directory marker is tracked). No real OAuth/email credentials were added.
 - Browser limitation: the computer-use skill's supported runtime failed Windows sandbox initialization; the supported browser runtime also exited before initialization. No browser acceptance was claimed, and no unsupported workaround was installed. Real Google consent, multi-device/keyboard/mobile/theme acceptance and every manual check above remain unchecked.
 - Known limitations: two non-failing upstream deprecation warnings recommend httpx2 (Authlib client and Starlette TestClient); current pinned dependencies pass pip check and all tests. Email change is deferred and production email disabled pending a provider. Strict refresh replay may require fresh sign-in after a lost response or cross-tab race without Web Locks. Offline logout cannot guarantee server revocation. Future proxy logs must omit OAuth callback queries too.
+
+## Phase 13 — Automated migration record (2026-09-15)
+
+- [x] Node clean install and audit: zero reported vulnerabilities.
+- [x] Final combined Jest migration suite: 117 tests / 24 suites, including populated 0009 adoption and differential/reference compatibility; clean exit and ignored JSON report written.
+- [x] Node-only release checkpoint: 111 tests / 21 suites, strict lint/types/build, Prisma validation, fresh migration/status/catalog parity, seed idempotency, CLI bootstrap and compiled real HTTP lifecycle. One additional setup regression brings the final combined run's Node subset to 112 tests.
+- [x] Actual PostgreSQL cases: 39 across Node and historical comparisons; invocation-owned databases only.
+- [x] Frontend: 105 tests / nine files, lint, test types and production build; unchanged source and retained lazy routes.
+- [x] Exact authenticated PDF/MP4 bytes and range 200/206/416; no implicit download/view events, safe snapshots/current-access filtering.
+- [x] Continuous class learning/removal/re-enrollment lifecycle, SQL-authorized assistant/provider boundary and current-cohort analytics.
+- [x] Technical migration/report/adoption docs, frozen FastAPI source/reference guide, private data and generated-output ignore rules.
+- [x] Read-only Git checks; no staging, commit, push or history changes.
+
+These automated results do not check the manual items below. See [Phase 13 report](PHASE13_REPORT.md) for precise counts, differences and limitations.
+
+## Phase 13 — Manual Node acceptance (unchecked)
+
+- [ ] Back up PostgreSQL and private files; successfully restore into a separate rehearsal environment.
+- [ ] Stop all writers, retain the exact secret and absolute storage/outbox paths, dry-run and explicitly adopt the intended 0009 database; verify status and preservation before service switch.
+- [ ] Run only the selected backend against the adopted database; verify startup, health/readiness, restart persistence and operational logs.
+- [ ] Real browser Student registration, private-email verification/recovery, login, refresh, logout and multi-tab/session revocation.
+- [ ] Real Google consent with dedicated configured accounts: new Student, email collision, explicit linking, revoked session and safe unlink.
+- [ ] Admin normal-account management and lecturer requests; Admin targets remain read-only, role/resource/instructor/enrollment guards work.
+- [ ] Lecturer class/resource CRUD, instructor/enrollment approval/removal, schedules/overrides/archive and immutable review/resubmission.
+- [ ] Student PUBLIC/COURSE catalog/search/save/history and authorized private downloads; verify privacy after enrollment removal and resubmission.
+- [ ] PDF renderer with authenticated inline preview; preview creates no history and expired access stops content.
+- [ ] Real supported MP4 codecs, full playback, seeking/suffix/open ranges, credential renewal/expiry, resume/restart, removal and re-enrollment. Playback must not record downloads/views.
+- [ ] Course-specific Q&A/replies, soft moderation and generic notifications with authorized links.
+- [ ] Instructor/Admin analytics including DISTINCT current Student cohorts; Student cannot inspect classmates.
+- [ ] PDF/DOCX/PPTX indexing and safe retry/failure; deterministic assistant with generation disabled; private answer history/current links.
+- [ ] If explicitly configured, live AI provider timeout/fallback and source presentation; approve external-processing/privacy settings first.
+- [ ] Keyboard/focus, mobile/tablet, light/dark/system themes, loading/empty/error states and all prior Phase 1–12 manual regressions.
+
+Supported browser automation failed Windows initialization. No real-browser acceptance or live-provider verification is claimed, and no unsupported workaround was installed.

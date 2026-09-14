@@ -153,6 +153,21 @@ Run the Phase 1–11 manual acceptance checklist on real browsers/devices, test 
 - [x] Expanded backend/PostgreSQL/parser/provider and frontend interaction regressions
 - [ ] Real-browser MP4 codecs/seeking/credential expiry, mobile/keyboard/themes and configured live-provider acceptance; supported automation failed initialization
 
-## Recommended Phase 13 — Deployment readiness (not implemented)
+## Phase 13 — Node backend migration
+
+- [x] Full NestJS/TypeScript domain migration with Prisma/PostgreSQL and unchanged React contracts
+- [x] Frozen exact SQL baseline, empty deployment and populated 0009 adoption on owned disposable databases
+- [x] Preserved Argon2/session/Google identity, authorization, immutable histories, private files and review lifecycles
+- [x] Node-native MP4 ranges, bounded extraction, PostgreSQL retrieval and deterministic/optional grounded assistant
+- [x] Controller-generated OpenAPI, strict response contracts, differential HTTP/binary and continuous learning lifecycle tests
+- [x] Node-only build/CLI/default tests, development supervision, release validation and timing tools
+- [x] Combined migration suite: 117 tests across 24 suites; frontend 105 tests, lint and build
+- [x] Active source/setup documentation and frozen FastAPI reference, without moving private environments or data
+- [ ] Operator backup/restore drill, normal-database adoption and service switch
+- [ ] Manual browser/device and live configured Google/provider acceptance
+
+See [Phase 13 report](PHASE13_REPORT.md). No deployment or Git history operation is part of the migration. FastAPI source is retained for reference/recovery, not required by the active runtime.
+
+## Recommended Phase 14 — Deployment readiness (not implemented)
 
 Finish manual Phase 1–12 acceptance first. Separately authorize production email, same-site HTTPS/proxy configuration and secret/log redaction, private cloud storage with range-efficient adapter methods, backup/restore drills, worker hardening, monitoring and cost controls. Reassess process-local rate limits before multiple instances. No deployment, paid provisioning or broader LMS functionality is implicitly authorized.

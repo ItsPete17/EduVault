@@ -1,0 +1,108 @@
+import { readdir, access } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Configuration } from '../src/config/settings';
+import { PrivateStorage } from '../src/storage/storage.module';
+import { isolated } from './support/context';
+import { fixture, pdf } from './support/resource-fixture';
+
+
+describe('private attachments, lifecycle and self-scoped histories', () => {
+  test('preview is history-free; downloads are distinct immutable snapshots and survive deletion', () => isolated(async context => {
+    const f = await fixture(context);
+    await context.api.get(f.base).expect(404);
+    await context.api.post(`${f.base}/review`).auth(f.admin, { type: 'bearer' }).send({ decision: 'approved' }).expect(409);
+    const file = await f.upload().expect(201);
+    expect(Object.keys(file.body).sort()).toEqual(['created_at','extension','file_size','id','mime_type','original_filename'].sort());
+    await f.approve();
+    const path = `${f.base}/files/${file.body.id}`;
+    await context.api.get(`${path}/download`).expect(401);
+    const preview = await context.api.get(`${path}/preview`).auth(f.student, { type: 'bearer' }).expect(200);
+    expect(preview.headers['content-disposition']).toMatch(/^inline;/);
+    expect(preview.body).toEqual(pdf);
+    expect(await context.database.download_history.count()).toBe(0);
+    expect(await context.database.resource_view_history.count()).toBe(0);
+    for (let index=0;index<2;index++) await context.api.get(`${path}/download`).auth(f.student, { type: 'bearer' }).expect(200);
+    expect(await context.database.download_history.count()).toBe(2);
+    await context.api.post(`/api/v1/saved-resources/${f.id}`).auth(f.student, { type: 'bearer' }).expect(201);
+    await context.api.post(`/api/v1/saved-resources/${f.id}`).auth(f.student, { type: 'bearer' }).expect(409);
+    const views = await Promise.all([0,1].map(() => context.api.post(`${f.base}/views`).auth(f.student, { type: 'bearer' }).expect(200)));
+    expect(views.map(result => result.body.recorded).sort()).toEqual([false, true]);
+    await context.api.patch(f.base).auth(f.lecturer, { type: 'bearer' }).send({ title: 'New private resubmission' }).expect(200);
+    await context.api.get(`${path}/preview`).auth(f.student, { type: 'bearer' }).expect(404);
+    const history = await context.api.get('/api/v1/download-history?search=Original').auth(f.student, { type: 'bearer' }).expect(200);
+    expect(history.body.items).toHaveLength(2);
+    expect(history.body.items[0]).toMatchObject({ available: false, resource: null, file: null, snapshot: { resource_title: 'Original approved title', original_filename: 'Lecture.pdf' } });
+    const hiddenSearch = await context.api.get('/api/v1/download-history?search=private').auth(f.student, { type: 'bearer' }).expect(200);
+    expect(hiddenSearch.body.items).toEqual([]);
+    const saved = await context.api.get('/api/v1/saved-resources').auth(f.student, { type: 'bearer' }).expect(200);
+    expect(saved.body.items).toEqual([]);
+    const status = await context.api.get(`/api/v1/saved-resources/status?resource_ids=${f.id}`).auth(f.student, { type: 'bearer' }).expect(200);
+    expect(status.body.resource_ids).toEqual([]);
+    expect(await context.database.saved_resources.count()).toBe(1);
+    await context.api.delete(path).auth(f.lecturer, { type: 'bearer' }).expect(204);
+    expect(await context.database.download_history.count({ where: { resource_file_id: null } })).toBe(2);
+    expect(await context.database.resource_reviews.count()).toBe(1);
+    const other = await context.api.get('/api/v1/download-history').auth(f.admin, { type: 'bearer' }).expect(200);
+    expect(other.body.items).toEqual([]);
+    await context.api.delete(`/api/v1/saved-resources/${f.id}`).auth(f.student, { type: 'bearer' }).expect(204);
+  }));
+
+  test('upload bounds, content validation, private names and rollback compensation', () => isolated(async context => {
+    const f = await fixture(context);
+    const storage = context.app.get(PrivateStorage);
+    context.app.get(Configuration).value.maxUploadSizeMb = 1;
+    await f.upload(Buffer.from('not a PDF')).expect(422);
+    await f.upload(pdf, 'malicious.exe').expect(422);
+    await f.upload(pdf, 'file.pdf', 'text/html').expect(422);
+    await f.upload(Buffer.concat([pdf, Buffer.alloc(1048577-pdf.length)])).expect(413);
+    const exact = await f.upload(Buffer.concat([pdf, Buffer.alloc(1048576-pdf.length)]), 'Tài liệu.pdf').expect(201);
+    expect(exact.body.original_filename).toBe('Tài liệu.pdf');
+    expect(exact.body.file_size).toBe(1048576);
+    const record = await context.database.resource_files.findUniqueOrThrow({ where: { id: exact.body.id } });
+    expect(record.stored_filename).toMatch(/^[a-f0-9]{32}\.pdf$/);
+    await expect(storage.path('../escape')).rejects.toThrow();
+    await expect(storage.path('C:\\Windows\\escape')).rejects.toThrow();
+    expect(await readdir(join(storage.root, '.staging'))).toEqual([]);
+    await f.approve();
+    // Failure injection is confined to this newly created disposable database.
+    await context.database.$executeRawUnsafe("CREATE FUNCTION deny_test_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'disposable test failure'; END $$");
+    await context.database.$executeRawUnsafe('CREATE TRIGGER deny_delete BEFORE DELETE ON resource_files FOR EACH ROW EXECUTE FUNCTION deny_test_delete()');
+    await context.api.delete(`${f.base}/files/${record.id}`).auth(f.lecturer, { type: 'bearer' }).expect(500);
+    await access(await storage.path(record.storage_path));
+    expect((await context.database.resources.findUniqueOrThrow({ where: { id: f.id } })).status).toBe('approved');
+    expect(await context.database.resource_files.count()).toBe(1);
+    await context.database.$executeRawUnsafe('DROP TRIGGER deny_delete ON resource_files');
+    await context.database.$executeRawUnsafe("CREATE FUNCTION deny_test_history() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'disposable test failure'; END $$");
+    await context.database.$executeRawUnsafe('CREATE TRIGGER deny_history BEFORE INSERT ON download_history FOR EACH ROW EXECUTE FUNCTION deny_test_history()');
+    const failed = await context.api.get(`${f.base}/files/${record.id}/download`).auth(f.student, { type: 'bearer' }).expect(500);
+    expect(failed.headers['content-disposition']).toBeUndefined();
+    expect(JSON.stringify(failed.body)).not.toContain('disposable test failure');
+    expect(await context.database.download_history.count()).toBe(0);
+    await context.api.delete(`${f.base}/files/${record.id}`).auth(f.lecturer, { type: 'bearer' }).expect(204);
+    await expect(access(await storage.path(record.storage_path))).rejects.toThrow();
+  }));
+
+  test('course audience authorization is shared by files, views, saves and snapshots', () => isolated(async context => {
+    const f = await fixture(context);
+    const term = await context.database.academic_terms.create({ data: { name: 'Migration term', code: '2026', start_date: new Date('2026-08-01'), end_date: new Date('2026-12-01') } });
+    const course = await context.database.courses.create({ data: { subject_id: f.subject.id, academic_term_id: term.id, code: 'CS1', section: 'A', title: 'Private course', join_code: 'ABCDEF123456', created_by: f.lecturerId } });
+    await context.database.course_instructors.create({ data: { course_id: course.id, user_id: f.lecturerId } });
+    await context.api.patch(f.base).auth(f.lecturer, { type: 'bearer' }).send({ visibility: 'course', course_ids: [course.id] }).expect(200);
+    const file = await f.upload().expect(201);
+    await f.approve();
+    const path = `${f.base}/files/${file.body.id}`;
+    await context.api.get(f.base).expect(404);
+    await context.api.get(`${f.base}/files`).auth(f.student, { type: 'bearer' }).expect(404);
+    await context.api.post(`${f.base}/views`).auth(f.student, { type: 'bearer' }).expect(404);
+    await context.api.post(`/api/v1/saved-resources/${f.id}`).auth(f.student, { type: 'bearer' }).expect(404);
+    const enrollment = await context.database.course_enrollments.create({ data: { course_id: course.id, user_id: f.studentId, status: 'active' } });
+    await context.api.get(`${path}/download`).auth(f.student, { type: 'bearer' }).expect(200);
+    await context.database.courses.update({ where: { id: course.id }, data: { status: 'archived' } });
+    await context.api.get(`${path}/preview`).auth(f.student, { type: 'bearer' }).expect(200);
+    await f.upload().expect(409);
+    await context.database.course_enrollments.update({ where: { id: enrollment.id }, data: { status: 'removed' } });
+    await context.api.get(`${path}/download`).auth(f.student, { type: 'bearer' }).expect(404);
+    const history = await context.api.get('/api/v1/download-history').auth(f.student, { type: 'bearer' }).expect(200);
+    expect(history.body.items[0]).toMatchObject({ available: false, resource: null, snapshot: { resource_title: 'Original approved title' } });
+  }));
+});

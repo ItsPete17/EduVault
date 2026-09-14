@@ -1,6 +1,16 @@
 # Database Design
 
-## Current head — Phase 12
+## Current ownership — Phase 13 Prisma
+
+The active Node backend uses Prisma 7 with PostgreSQL. `backend-node/prisma/schema.prisma` contains **31 models**: thirty application tables and the retained historical `alembic_version` table. Prisma deployment/adoption adds its own `_prisma_migrations` ledger, making **32 public tables** including both ledgers. It does not add a new product table or rename historical columns.
+
+The immutable SQL baseline `20260913000000_phase12_baseline` was captured from the real Alembic 0009 schema. SQL, rather than an ORM approximation, preserves enum values, defaults, sequences, FK actions, check constraints, partial uniqueness and generated tsvector/GIN search. In particular, a user has many lifetime Lecturer requests; only pending requests have a partial unique index. Prisma's inverse relation must remain an array.
+
+Fresh databases use `npm run db:deploy` entirely from Node tooling. Populated 0009 databases use [manual adoption](PHASE13_DATABASE_ADOPTION.md), never replayed CREATE TABLE statements. Dry-run checks drift; acknowledged apply records the baseline and verifies all-row hashes, sequence state and physical object identities without rewriting application data. No normal database was adopted during development. Future schema changes belong to reviewed Prisma migrations; retained Alembic files are reference only.
+
+Application connections explicitly use UTC session time; `APP_TIMEZONE` controls institutional schedules separately. PostgreSQL retains existing timestamp precision/data. JavaScript JSON timestamp serialization uses milliseconds; adoption never truncates stored historical values. See [verification evidence](PHASE13_REPORT.md).
+
+## Historical schema introduction — Phase 12
 
 `20260913_0009_learning_experience.py` follows `20260912_0008`. There are **30 mapped tables**. Revisions 0001–0008 are unchanged. New frozen DDL creates only additive learning tables; resources, reviews, users, courses, sessions, enrollments and histories are never rewritten. Earlier head/table counts below are historical.
 
@@ -15,7 +25,7 @@ Chunks are private derived data, not public metadata. No embeddings/vector servi
 
 The disposable validator snapshots every column in all **26 pre-Phase-12 tables**, compares exact rows through upgrade and safe 0009→0008→0009 roundtrip, checks Alembic drift and verifies progress downgrade refusal. Downgrade also refuses while saved assistant answers exist. Otherwise derived indexes can be discarded/rebuilt. Never delete live history to force downgrade; use a reviewed backup/recovery plan. Migration does not parse/backfill old attachments; owner/Admin indexing is explicit after upgrade.
 
-EduVault uses PostgreSQL through SQLAlchemy 2. Alembic owns schema changes. The initial design keeps resource metadata separate from stored file metadata, which allows one learning resource to contain multiple files later.
+EduVault uses PostgreSQL through Prisma. The design keeps resource metadata separate from stored file metadata so one learning resource can contain multiple files. The Alembic validator and downgrade notes above describe frozen historical reference tooling, not the active migration workflow.
 
 All persisted timestamps use PostgreSQL timezone-aware values. Application code should treat them as UTC and convert only for display.
 

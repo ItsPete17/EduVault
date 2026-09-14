@@ -1,0 +1,559 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+  moduleFormat    = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model academic_terms {
+  id         Int       @id(map: "pk_academic_terms") @default(autoincrement())
+  name       String    @db.VarChar(120)
+  code       String    @unique(map: "uq_academic_terms_code") @db.VarChar(30)
+  start_date DateTime  @db.Date
+  end_date   DateTime  @db.Date
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @default(now()) @db.Timestamptz(6)
+  courses    courses[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model account_tokens {
+  token_hash  String    @id(map: "pk_account_tokens") @db.VarChar(64)
+  user_id     Int
+  purpose     String    @db.VarChar(30)
+  email       String    @db.VarChar(320)
+  created_at  DateTime  @db.Timestamptz(6)
+  expires_at  DateTime  @db.Timestamptz(6)
+  consumed_at DateTime? @db.Timestamptz(6)
+  users       users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_account_tokens_user_id_users")
+
+  @@index([expires_at], map: "ix_account_tokens_expires_at")
+  @@index([user_id, purpose], map: "ix_account_tokens_user_purpose")
+}
+
+model alembic_version {
+  version_num String @id(map: "alembic_version_pkc") @db.VarChar(32)
+}
+
+model assistant_exchanges {
+  id         Int      @id(map: "pk_assistant_exchanges") @default(autoincrement())
+  user_id    Int
+  question   String   @db.VarChar(2000)
+  response   Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_assistant_exchanges_user_id_users")
+
+  @@index([user_id, created_at], map: "ix_assistant_exchanges_user_created")
+}
+
+model categories {
+  id          Int         @id(map: "pk_categories") @default(autoincrement())
+  name        String      @unique(map: "uq_categories_name") @db.VarChar(100)
+  slug        String      @unique(map: "ix_categories_slug") @db.VarChar(120)
+  description String?
+  created_at  DateTime    @default(now()) @db.Timestamptz(6)
+  resources   resources[]
+}
+
+model course_announcements {
+  id          Int      @id(map: "pk_course_announcements") @default(autoincrement())
+  course_id   Int
+  author_id   Int
+  title       String   @db.VarChar(180)
+  body        String
+  is_pinned   Boolean  @default(false)
+  is_archived Boolean  @default(false)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users    @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "fk_course_announcements_author_id_users")
+  courses     courses  @relation(fields: [course_id], references: [id], onUpdate: NoAction, map: "fk_course_announcements_course_id_courses")
+
+  @@index([course_id, is_pinned, created_at], map: "ix_announcements_course_pinned_time")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model course_enrollments {
+  id         Int      @id(map: "pk_course_enrollments") @default(autoincrement())
+  course_id  Int
+  user_id    Int
+  status     String   @default("pending") @db.VarChar(20)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  courses    courses  @relation(fields: [course_id], references: [id], onUpdate: NoAction, map: "fk_course_enrollments_course_id_courses")
+  users      users    @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_course_enrollments_user_id_users")
+
+  @@unique([course_id, user_id], map: "uq_course_enrollment")
+  @@index([course_id, status], map: "ix_course_enrollments_course_status")
+  @@index([user_id, status], map: "ix_course_enrollments_user_status")
+}
+
+model course_instructors {
+  id         Int      @id(map: "pk_course_instructors") @default(autoincrement())
+  course_id  Int
+  user_id    Int
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  courses    courses  @relation(fields: [course_id], references: [id], onUpdate: NoAction, map: "fk_course_instructors_course_id_courses")
+  users      users    @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_course_instructors_user_id_users")
+
+  @@unique([course_id, user_id], map: "uq_course_instructor")
+  @@index([course_id], map: "ix_course_instructors_course_id")
+  @@index([user_id, is_active], map: "ix_course_instructors_user_active")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model course_schedule_overrides {
+  id                     Int              @id(map: "pk_course_schedule_overrides") @default(autoincrement())
+  schedule_id            Int
+  date                   DateTime         @db.Date
+  status                 String           @db.VarChar(20)
+  replacement_start_time DateTime?        @db.Time(6)
+  replacement_end_time   DateTime?        @db.Time(6)
+  replacement_location   String?          @db.VarChar(180)
+  note                   String?          @db.VarChar(500)
+  created_at             DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime         @default(now()) @db.Timestamptz(6)
+  course_schedules       course_schedules @relation(fields: [schedule_id], references: [id], onUpdate: NoAction, map: "fk_course_schedule_overrides_schedule_id_course_schedules")
+
+  @@unique([schedule_id, date], map: "uq_schedule_override_date")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model course_schedules {
+  id                        Int                         @id(map: "pk_course_schedules") @default(autoincrement())
+  course_id                 Int
+  day_of_week               Int
+  start_time                DateTime                    @db.Time(6)
+  end_time                  DateTime                    @db.Time(6)
+  location                  String                      @db.VarChar(180)
+  effective_start_date      DateTime                    @db.Date
+  effective_end_date        DateTime                    @db.Date
+  is_active                 Boolean                     @default(true)
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  course_schedule_overrides course_schedule_overrides[]
+  courses                   courses                     @relation(fields: [course_id], references: [id], onUpdate: NoAction, map: "fk_course_schedules_course_id_courses")
+
+  @@index([course_id], map: "ix_course_schedules_course_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model courses {
+  id                   Int                    @id(map: "pk_courses") @default(autoincrement())
+  subject_id           Int
+  academic_term_id     Int
+  code                 String                 @db.VarChar(30)
+  section              String                 @db.VarChar(60)
+  title                String                 @db.VarChar(180)
+  description          String?
+  enrollment_mode      String                 @default("closed") @db.VarChar(30)
+  join_code            String                 @unique(map: "uq_courses_join_code") @db.VarChar(24)
+  status               String                 @default("active") @db.VarChar(20)
+  created_by           Int
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  course_announcements course_announcements[]
+  course_enrollments   course_enrollments[]
+  course_instructors   course_instructors[]
+  course_schedules     course_schedules[]
+  academic_terms       academic_terms         @relation(fields: [academic_term_id], references: [id], onUpdate: NoAction, map: "fk_courses_academic_term_id_academic_terms")
+  users                users                  @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_courses_created_by_users")
+  subjects             subjects               @relation(fields: [subject_id], references: [id], onUpdate: NoAction, map: "fk_courses_subject_id_subjects")
+  notifications        notifications[]
+  resource_courses     resource_courses[]
+  resource_questions   resource_questions[]
+
+  @@unique([academic_term_id, code, section], map: "uq_courses_term_code_section")
+  @@index([subject_id], map: "ix_courses_subject_id")
+  @@index([academic_term_id, status], map: "ix_courses_term_status")
+}
+
+model download_history {
+  id                         Int             @id(map: "pk_download_history") @default(autoincrement())
+  user_id                    Int
+  resource_id                Int
+  downloaded_at              DateTime        @default(now()) @db.Timestamptz(6)
+  resource_file_id           Int?
+  resource_title_snapshot    String?         @db.VarChar(220)
+  category_name_snapshot     String?         @db.VarChar(100)
+  subject_name_snapshot      String?         @db.VarChar(150)
+  subject_code_snapshot      String?         @db.VarChar(30)
+  original_filename_snapshot String?         @db.VarChar(255)
+  extension_snapshot         String?         @db.VarChar(30)
+  file_size_snapshot         BigInt?
+  resource_files             resource_files? @relation(fields: [resource_file_id], references: [id], onUpdate: NoAction, map: "fk_download_history_resource_file_id_resource_files")
+  resources                  resources       @relation(fields: [resource_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_download_history_resource_id_resources")
+  users                      users           @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_download_history_user_id_users")
+
+  @@index([downloaded_at], map: "ix_download_history_downloaded_at")
+  @@index([resource_file_id], map: "ix_download_history_resource_file_id")
+  @@index([resource_id], map: "ix_download_history_resource_id")
+  @@index([user_id, downloaded_at], map: "ix_download_history_user_downloaded")
+  @@index([user_id], map: "ix_download_history_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model external_identities {
+  id         Int      @id(map: "pk_external_identities") @default(autoincrement())
+  user_id    Int
+  provider   String   @db.VarChar(20)
+  subject    String   @db.VarChar(255)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_external_identities_user_id_users")
+
+  @@unique([provider, subject], map: "uq_external_provider_subject")
+  @@unique([user_id, provider], map: "uq_external_user_provider")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model lecturer_access_requests {
+  id                                                Int       @id(map: "pk_lecturer_access_requests") @default(autoincrement())
+  user_id                                           Int       @unique(map: "uq_lecturer_request_pending", where: raw("((status)::text = 'pending'::text)"))
+  reason                                            String
+  department                                        String?   @db.VarChar(120)
+  staff_identifier                                  String?   @db.VarChar(80)
+  status                                            String    @default("pending") @db.VarChar(20)
+  reviewer_id                                       Int?
+  review_reason                                     String?   @db.VarChar(1000)
+  reviewed_at                                       DateTime? @db.Timestamptz(6)
+  created_at                                        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                                        DateTime  @default(now()) @db.Timestamptz(6)
+  users_lecturer_access_requests_reviewer_idTousers users?    @relation("lecturer_access_requests_reviewer_idTousers", fields: [reviewer_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_lecturer_access_requests_reviewer_id_users")
+  users_lecturer_access_requests_user_idTousers     users     @relation("lecturer_access_requests_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_lecturer_access_requests_user_id_users")
+
+  @@index([user_id], map: "ix_lecturer_access_requests_user_id")
+  @@index([status, created_at], map: "ix_lecturer_requests_status_created")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model media_progress {
+  id                    Int            @id(map: "pk_media_progress") @default(autoincrement())
+  user_id               Int
+  resource_file_id      Int
+  first_started_at      DateTime       @db.Timestamptz(6)
+  last_position_seconds Float
+  max_position_seconds  Float
+  duration_seconds      Float?
+  last_watched_at       DateTime       @db.Timestamptz(6)
+  completed_at          DateTime?      @db.Timestamptz(6)
+  created_at            DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime       @default(now()) @db.Timestamptz(6)
+  resource_files        resource_files @relation(fields: [resource_file_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_media_progress_resource_file_id_resource_files")
+  users                 users          @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_media_progress_user_id_users")
+
+  @@unique([user_id, resource_file_id], map: "uq_media_progress_user_file")
+  @@index([resource_file_id], map: "ix_media_progress_resource_file_id")
+}
+
+model notifications {
+  id                 Int                 @id(map: "pk_notifications") @default(autoincrement())
+  user_id            Int
+  type               String              @db.VarChar(60)
+  title              String              @db.VarChar(180)
+  message            String              @db.VarChar(500)
+  course_id          Int?
+  resource_id        Int?
+  question_id        Int?
+  read_at            DateTime?           @db.Timestamptz(6)
+  created_at         DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime            @default(now()) @db.Timestamptz(6)
+  courses            courses?            @relation(fields: [course_id], references: [id], onUpdate: NoAction, map: "fk_notifications_course_id_courses")
+  resource_questions resource_questions? @relation(fields: [question_id], references: [id], onUpdate: NoAction, map: "fk_notifications_question_id_resource_questions")
+  resources          resources?          @relation(fields: [resource_id], references: [id], onUpdate: NoAction, map: "fk_notifications_resource_id_resources")
+  users              users               @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notifications_user_id_users")
+
+  @@index([user_id, read_at, created_at], map: "ix_notifications_user_read_time")
+}
+
+model oauth_attempts {
+  state_hash    String         @id(map: "pk_oauth_attempts") @db.VarChar(64)
+  user_id       Int?
+  session_id    String?        @db.VarChar(36)
+  expires_at    DateTime       @db.Timestamptz(6)
+  consumed_at   DateTime?      @db.Timestamptz(6)
+  user_sessions user_sessions? @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_oauth_attempts_session_id_user_sessions")
+  users         users?         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_oauth_attempts_user_id_users")
+
+  @@index([expires_at], map: "ix_oauth_attempts_expires_at")
+}
+
+model refresh_credentials {
+  token_hash    String        @id(map: "pk_refresh_credentials") @db.VarChar(64)
+  session_id    String        @db.VarChar(36)
+  created_at    DateTime      @db.Timestamptz(6)
+  used_at       DateTime?     @db.Timestamptz(6)
+  user_sessions user_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_refresh_credentials_session_id_user_sessions")
+
+  @@index([session_id], map: "ix_refresh_credentials_session_id")
+}
+
+model resource_courses {
+  resource_id Int
+  course_id   Int
+  courses     courses   @relation(fields: [course_id], references: [id], onUpdate: NoAction, map: "fk_resource_courses_course_id_courses")
+  resources   resources @relation(fields: [resource_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resource_courses_resource_id_resources")
+
+  @@id([resource_id, course_id], map: "pk_resource_courses")
+  @@index([course_id], map: "ix_resource_courses_course_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model resource_files {
+  id                           Int                           @id(map: "pk_resource_files") @default(autoincrement())
+  resource_id                  Int
+  original_filename            String                        @db.VarChar(255)
+  stored_filename              String                        @unique(map: "uq_resource_files_stored_filename") @db.VarChar(255)
+  storage_path                 String                        @db.VarChar(500)
+  mime_type                    String                        @db.VarChar(150)
+  extension                    String                        @db.VarChar(30)
+  file_size                    BigInt
+  created_at                   DateTime                      @default(now()) @db.Timestamptz(6)
+  download_history             download_history[]
+  media_progress               media_progress[]
+  resources                    resources                     @relation(fields: [resource_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resource_files_resource_id_resources")
+  resource_knowledge_documents resource_knowledge_documents?
+
+  @@index([resource_id], map: "ix_resource_files_resource_id")
+}
+
+model resource_knowledge_chunks {
+  id                           Int                          @id(map: "pk_resource_knowledge_chunks") @default(autoincrement())
+  knowledge_document_id        Int
+  chunk_index                  Int
+  text                         String
+  source_locator               String                       @db.VarChar(100)
+  search_vector                Unsupported("tsvector")      @default(dbgenerated("to_tsvector('simple'::regconfig, text)"))
+  created_at                   DateTime                     @default(now()) @db.Timestamptz(6)
+  resource_knowledge_documents resource_knowledge_documents @relation(fields: [knowledge_document_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resource_knowledge_chunks_knowledge_document_id_reso_5344")
+
+  @@unique([knowledge_document_id, chunk_index], map: "uq_knowledge_chunk_order")
+  @@index([search_vector], map: "ix_knowledge_chunks_search", type: Gin)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model resource_knowledge_documents {
+  id                        Int                         @id(map: "pk_resource_knowledge_documents") @default(autoincrement())
+  resource_file_id          Int                         @unique(map: "uq_resource_knowledge_documents_resource_file_id")
+  status                    String                      @db.VarChar(20)
+  extracted_at              DateTime?                   @db.Timestamptz(6)
+  extractor_version         String                      @db.VarChar(30)
+  error_summary             String?                     @db.VarChar(180)
+  content_hash              String?                     @db.VarChar(64)
+  character_count           Int                         @default(0)
+  chunk_count               Int                         @default(0)
+  resource_knowledge_chunks resource_knowledge_chunks[]
+  resource_files            resource_files              @relation(fields: [resource_file_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resource_knowledge_documents_resource_file_id_resource_files")
+}
+
+model resource_question_replies {
+  id                 Int                @id(map: "pk_resource_question_replies") @default(autoincrement())
+  question_id        Int
+  author_id          Int
+  body               String
+  is_hidden          Boolean            @default(false)
+  created_at         DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime           @default(now()) @db.Timestamptz(6)
+  users              users              @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "fk_resource_question_replies_author_id_users")
+  resource_questions resource_questions @relation(fields: [question_id], references: [id], onUpdate: NoAction, map: "fk_resource_question_replies_question_id_resource_questions")
+
+  @@index([question_id], map: "ix_resource_question_replies_question_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model resource_questions {
+  id                        Int                         @id(map: "pk_resource_questions") @default(autoincrement())
+  resource_id               Int
+  course_id                 Int?
+  author_id                 Int
+  title                     String                      @db.VarChar(180)
+  body                      String
+  status                    String                      @default("open") @db.VarChar(20)
+  is_pinned                 Boolean                     @default(false)
+  is_hidden                 Boolean                     @default(false)
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  notifications             notifications[]
+  resource_question_replies resource_question_replies[]
+  users                     users                       @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "fk_resource_questions_author_id_users")
+  courses                   courses?                    @relation(fields: [course_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_resource_questions_course_id_courses")
+  resources                 resources                   @relation(fields: [resource_id], references: [id], onUpdate: NoAction, map: "fk_resource_questions_resource_id_resources")
+
+  @@index([course_id, status, created_at], map: "ix_questions_course_status_time")
+  @@index([resource_id, course_id], map: "ix_questions_resource_course")
+}
+
+model resource_reviews {
+  id          Int             @id(map: "pk_resource_reviews") @default(autoincrement())
+  resource_id Int
+  reviewer_id Int
+  decision    review_decision
+  reason      String?
+  created_at  DateTime        @default(now()) @db.Timestamptz(6)
+  resources   resources       @relation(fields: [resource_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resource_reviews_resource_id_resources")
+  users       users           @relation(fields: [reviewer_id], references: [id], onUpdate: NoAction, map: "fk_resource_reviews_reviewer_id_users")
+
+  @@index([created_at], map: "ix_resource_reviews_created_at")
+  @@index([resource_id, created_at], map: "ix_resource_reviews_resource_created_at")
+  @@index([resource_id], map: "ix_resource_reviews_resource_id")
+  @@index([reviewer_id], map: "ix_resource_reviews_reviewer_id")
+}
+
+model resource_view_history {
+  id          Int       @id(map: "pk_resource_view_history") @default(autoincrement())
+  user_id     Int
+  resource_id Int
+  viewed_at   DateTime  @default(now()) @db.Timestamptz(6)
+  resources   resources @relation(fields: [resource_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resource_view_history_resource_id_resources")
+  users       users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_resource_view_history_user_id_users")
+
+  @@index([resource_id], map: "ix_resource_view_history_resource_id")
+  @@index([resource_id, viewed_at], map: "ix_resource_view_history_resource_viewed")
+  @@index([user_id], map: "ix_resource_view_history_user_id")
+  @@index([user_id, resource_id, viewed_at], map: "ix_resource_view_history_user_resource_viewed")
+  @@index([user_id, viewed_at], map: "ix_resource_view_history_user_viewed")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model resources {
+  id                                 Int                     @id(map: "pk_resources") @default(autoincrement())
+  title                              String                  @db.VarChar(220)
+  description                        String?
+  uploader_id                        Int
+  category_id                        Int
+  subject_id                         Int
+  status                             resource_status         @default(pending)
+  created_at                         DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at                         DateTime                @default(now()) @db.Timestamptz(6)
+  approved_at                        DateTime?               @db.Timestamptz(6)
+  approved_by                        Int?
+  rejection_reason                   String?
+  visibility                         String                  @default("public") @db.VarChar(20)
+  download_history                   download_history[]
+  notifications                      notifications[]
+  resource_courses                   resource_courses[]
+  resource_files                     resource_files[]
+  resource_questions                 resource_questions[]
+  resource_reviews                   resource_reviews[]
+  resource_view_history              resource_view_history[]
+  users_resources_approved_byTousers users?                  @relation("resources_approved_byTousers", fields: [approved_by], references: [id], onUpdate: NoAction, map: "fk_resources_approved_by_users")
+  categories                         categories              @relation(fields: [category_id], references: [id], onUpdate: NoAction, map: "fk_resources_category_id_categories")
+  subjects                           subjects                @relation(fields: [subject_id], references: [id], onUpdate: NoAction, map: "fk_resources_subject_id_subjects")
+  users_resources_uploader_idTousers users                   @relation("resources_uploader_idTousers", fields: [uploader_id], references: [id], onUpdate: NoAction, map: "fk_resources_uploader_id_users")
+  saved_resources                    saved_resources[]
+
+  @@index([approved_by], map: "ix_resources_approved_by")
+  @@index([category_id], map: "ix_resources_category_id")
+  @@index([status], map: "ix_resources_status")
+  @@index([status, created_at], map: "ix_resources_status_created_at")
+  @@index([status, updated_at], map: "ix_resources_status_updated_at")
+  @@index([subject_id], map: "ix_resources_subject_id")
+  @@index([title], map: "ix_resources_title")
+  @@index([uploader_id, created_at], map: "ix_resources_uploader_created_at")
+  @@index([uploader_id], map: "ix_resources_uploader_id")
+  @@index([visibility], map: "ix_resources_visibility")
+}
+
+model saved_resources {
+  id          Int       @id(map: "pk_saved_resources") @default(autoincrement())
+  user_id     Int
+  resource_id Int
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  resources   resources @relation(fields: [resource_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_saved_resources_resource_id_resources")
+  users       users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_saved_resources_user_id_users")
+
+  @@unique([user_id, resource_id], map: "uq_saved_resources_user_resource")
+  @@index([resource_id], map: "ix_saved_resources_resource_id")
+  @@index([user_id, created_at], map: "ix_saved_resources_user_created")
+  @@index([user_id], map: "ix_saved_resources_user_id")
+}
+
+model subjects {
+  id          Int         @id(map: "pk_subjects") @default(autoincrement())
+  name        String      @db.VarChar(150)
+  code        String      @unique(map: "ix_subjects_code") @db.VarChar(30)
+  description String?
+  created_at  DateTime    @default(now()) @db.Timestamptz(6)
+  courses     courses[]
+  resources   resources[]
+}
+
+model user_sessions {
+  id                  String                @id(map: "pk_user_sessions") @db.VarChar(36)
+  user_id             Int
+  created_at          DateTime              @db.Timestamptz(6)
+  last_seen_at        DateTime              @db.Timestamptz(6)
+  expires_at          DateTime              @db.Timestamptz(6)
+  revoked_at          DateTime?             @db.Timestamptz(6)
+  device_label        String                @db.VarChar(100)
+  auth_method         String                @db.VarChar(20)
+  remember_me         Boolean
+  oauth_attempts      oauth_attempts[]
+  refresh_credentials refresh_credentials[]
+  users               users                 @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_sessions_user_id_users")
+
+  @@index([user_id, expires_at], map: "ix_user_sessions_user_expiry")
+}
+
+model users {
+  id                                                                   Int                         @id(map: "pk_users") @default(autoincrement())
+  full_name                                                            String                      @db.VarChar(120)
+  email                                                                String                      @unique(map: "ix_users_email") @db.VarChar(320)
+  hashed_password                                                      String?                     @db.VarChar(255)
+  role                                                                 user_role                   @default(student)
+  is_active                                                            Boolean                     @default(true)
+  created_at                                                           DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                                                           DateTime                    @default(now()) @db.Timestamptz(6)
+  email_verified_at                                                    DateTime?                   @db.Timestamptz(6)
+  last_login_at                                                        DateTime?                   @db.Timestamptz(6)
+  password_changed_at                                                  DateTime?                   @db.Timestamptz(6)
+  account_tokens                                                       account_tokens[]
+  assistant_exchanges                                                  assistant_exchanges[]
+  course_announcements                                                 course_announcements[]
+  course_enrollments                                                   course_enrollments[]
+  course_instructors                                                   course_instructors[]
+  courses                                                              courses[]
+  download_history                                                     download_history[]
+  external_identities                                                  external_identities[]
+  lecturer_access_requests_lecturer_access_requests_reviewer_idTousers lecturer_access_requests[]  @relation("lecturer_access_requests_reviewer_idTousers")
+  // The unique predicate permits only one PENDING request, not one lifetime row.
+  lecturer_access_requests_lecturer_access_requests_user_idTousers     lecturer_access_requests[]  @relation("lecturer_access_requests_user_idTousers")
+  media_progress                                                       media_progress[]
+  notifications                                                        notifications[]
+  oauth_attempts                                                       oauth_attempts[]
+  resource_question_replies                                            resource_question_replies[]
+  resource_questions                                                   resource_questions[]
+  resource_reviews                                                     resource_reviews[]
+  resource_view_history                                                resource_view_history[]
+  resources_resources_approved_byTousers                               resources[]                 @relation("resources_approved_byTousers")
+  resources_resources_uploader_idTousers                               resources[]                 @relation("resources_uploader_idTousers")
+  saved_resources                                                      saved_resources[]
+  user_sessions                                                        user_sessions[]
+
+  @@index([role], map: "ix_users_role")
+}
+
+enum resource_status {
+  pending
+  approved
+  rejected
+  archived
+}
+
+enum review_decision {
+  approved
+  rejected
+}
+
+enum user_role {
+  student
+  lecturer
+  admin
+}

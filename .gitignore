@@ -33,3 +33,14 @@ backend/private-mail/
 *.log
 .coverage
 htmlcov/
+
+# Active Node backend: private runtime data and generated outputs
+backend-node/node_modules/
+backend-node/dist/
+backend-node/coverage/
+backend-node/src/generated/
+backend-node/storage/
+backend-node/private-mail/
+backend-node/.test-artifacts/
+backend-node/.env.*
+!backend-node/.env.example

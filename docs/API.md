@@ -1,6 +1,8 @@
 # EduVault API
 
-EduVault exposes REST/JSON under `/api/v1`. Interactive OpenAPI documentation is available at `/docs` while FastAPI is running.
+EduVault exposes REST/JSON under `/api/v1`. The active NestJS backend generates `/openapi.json`, `/docs/` (Swagger) and `/redoc` from its actual controllers. The 96 reference paths remain available. Query/body validation and strict public response contracts are enforced at runtime; unexpected private fields fail closed rather than being serialized.
+
+Phase 13 preserves frontend paths, snake_case payloads, statuses, visibility and explicit engagement operations. Binary documentation includes PDF/download responses and MP4 200/206/416; authentication metadata distinguishes bearer, refresh/media cookie and optional-public access. See [Phase 13 report](PHASE13_REPORT.md) for measured differential coverage and limited framework-level differences. Earlier phase headings below describe retained features, not a separate active runtime.
 
 ## Phase 12 — Learning API
 
@@ -58,7 +60,7 @@ Expected failures use a short `{"detail": "..."}` response. Typical codes are:
 - `429 Too Many Requests` — configured login, registration, or upload limit exceeded; includes `Retry-After`
 - `500 Internal Server Error` — a storage, attachment-metadata, or atomic review operation could not complete safely
 
-SQLAlchemy exceptions, password hashes, tokens, filesystem paths, and internal object graphs are never returned. Unexpected failures use `{"detail": "An unexpected server error occurred.", "request_id": "..."}` so a user can report the matching server log without receiving exception text.
+Prisma/database exceptions, password hashes, tokens, filesystem paths, and internal object graphs are never returned. Unexpected failures use `{"detail": "An unexpected server error occurred.", "request_id": "..."}` so a user can report the matching server log without receiving exception text.
 
 ## Health and authentication
 
@@ -187,7 +189,7 @@ Supported query parameters:
 | `size` | Page size, default `12`, maximum `100` |
 | `sort` | `newest`, `oldest`, `title_asc`, or `title_desc` |
 
-Query construction uses SQLAlchemy expressions and parameter binding. Search escapes `%`, `_`, and backslashes so user input cannot become raw SQL or unintended wildcard syntax. Sort names map to fixed SQLAlchemy columns; arbitrary column input is impossible.
+Query construction uses Prisma and parameter-bound SQL. Search escapes `%`, `_`, and backslashes so user input cannot become raw SQL or unintended wildcard syntax. Sort names map to fixed server-owned columns; arbitrary column input is impossible.
 
 Paginated response:
 
@@ -421,7 +423,7 @@ Supported query parameters:
 | `size` | Page size, default `20`, maximum `100` |
 | `sort` | `newest` or `oldest`; default `newest` |
 
-The search query escapes SQL wildcard characters and uses parameter-bound SQLAlchemy expressions. It never searches current resource/attachment metadata. Each item includes the event ID, timestamp, historical `snapshot`, and `available`. Current `resource`/`file` summaries are nullable and only returned while the resource is approved (for all history viewers):
+The search query escapes SQL wildcard characters and uses parameter-bound SQL. It never searches current resource/attachment metadata. Each item includes the event ID, timestamp, historical `snapshot`, and `available`. Current `resource`/`file` summaries are nullable and only returned while the resource is approved (for all history viewers):
 
 ```json
 {
@@ -519,7 +521,7 @@ Returns only the authenticated user's events with `search`, `page`, `size`, and 
 
 ## Engagement analytics
 
-All monthly values use the current calendar month's UTC boundary. PostgreSQL/SQLAlchemy performs `COUNT`, date filtering, `GROUP BY`, and limited top-five ranking; the API does not load complete histories into Python. Ranked lecturer/admin data contains resource ID, title, status, and aggregate count only—never individual student identity or personal history rows.
+All monthly values use the current calendar month's UTC boundary. PostgreSQL performs `COUNT`, date filtering, `GROUP BY`, and limited top-five ranking through parameter-bound Prisma queries; the API does not load complete histories into application memory. Ranked lecturer/admin data contains resource ID, title, status, and aggregate count only—never individual student identity or personal history rows.
 
 ### `GET /api/v1/analytics/me`
 

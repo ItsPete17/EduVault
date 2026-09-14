@@ -2,13 +2,14 @@
 
 ## Purpose and architecture
 
-EduVault is a university Digital Learning Resource Management System for students, lecturers, and administrators. Preserve its simple client/server architecture: React frontend → versioned REST/JSON API → FastAPI backend → PostgreSQL and private file storage. Do not introduce microservices.
+EduVault is a university Digital Learning Resource Management System for students, lecturers, and administrators. Preserve its simple client/server architecture: React frontend → versioned REST/JSON API → NestJS backend → PostgreSQL and private file storage. Do not introduce microservices.
 
 ## Required stack
 
 - Frontend: React, Vite, TypeScript, Tailwind CSS, shadcn/ui conventions, React Router, Lucide, and Axios.
-- Backend: Python, FastAPI, SQLAlchemy 2, Pydantic, Alembic, and PostgreSQL.
-- Do not replace React, FastAPI, PostgreSQL, or the REST API architecture without explicit user instruction.
+- Backend: Node.js 24, TypeScript, NestJS, Prisma, validated DTOs, and PostgreSQL.
+- Active source is `backend-node/`; `backend/` is frozen FastAPI reference, not a runtime dependency. Do not move or overwrite its private environment/storage.
+- Do not replace React, NestJS, PostgreSQL, or the REST API architecture without explicit user instruction.
 
 ## Working rules
 
@@ -16,7 +17,10 @@ EduVault is a university Digital Learning Resource Management System for student
 - Prefer clear, maintainable university-level code over clever abstractions.
 - Use `PascalCase` for React components, `camelCase` for TypeScript values, and `snake_case` for Python modules and values.
 - Keep reusable UI in `frontend/src/components`; keep feature mock data separate from API services.
-- Keep FastAPI routers, schemas, services, repositories, and models in their existing modules. Do not grow `main.py` into a feature module.
+- Keep Nest controllers, contracts, services, and database access in their existing domain modules. Do not grow `main.ts` into a feature module.
+- Preserve the frozen Prisma baseline and PostgreSQL checks, partial indexes, generated tsvector and GIN definitions. Future schema changes belong to reviewed Prisma SQL migrations, never `db push` on existing data.
+- Adopt existing Alembic 0009 databases only through the documented backup-first, stopped-writer, dry-run/explicit-apply procedure. Never replay the fresh baseline on populated tables.
+- Normal Node build, tests, CLI, extraction and fresh deployment must remain Python-independent. Python is allowed only in explicitly selected historical comparison tooling.
 - Preserve the private storage boundary; never expose all uploads as a public static folder.
 - Generate stored attachment names server-side, keep storage paths out of API schemas, and stream large file operations instead of buffering complete uploads or downloads.
 - Apply the same backend visibility policy to preview and download. PDF previews must remain authenticated, inline, and history-free; never place a JWT in a preview URL.
@@ -40,7 +44,7 @@ EduVault is a university Digital Learning Resource Management System for student
 - Public registration must always create students; role elevation belongs to authorized backend/admin flows.
 - Keep all administrator accounts read-only in normal account-management APIs/UI; administrator creation stays CLI-only. Allow only active administrators to manage normal account activation and Student/Lecturer roles. Block lecturer demotion while any resource is owned, including archived resources, and share the User row lock with resource creation so ownership cannot be orphaned by concurrent changes.
 - Reload current database active state and role on protected requests; inactive accounts must lose access even with old JWTs. Deactivation preserves resources and history and does not silently change publication state.
-- Protect backend actions with `get_current_user` or `require_roles`; frontend route guards are only a UX layer.
+- Protect backend actions with shared Nest authentication/role guards and current database authority; frontend route guards are only a UX layer.
 - Hash passwords with the shared Argon2 security helper and never expose password hashes or complete tokens.
 - Keep new password registration unverified and Student-only. Verification and Google claims cannot elevate roles; legacy accounts migrate verified without changing roles.
 - Require an owned, current PostgreSQL UserSession on protected requests. JWT roles are not authoritative. Deactivation/reset revoke all sessions; reactivation never restores revoked sessions.
