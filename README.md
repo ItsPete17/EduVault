@@ -33,7 +33,7 @@ The safer two-directory layout deliberately avoids moving the existing `.env`, P
 
 ## Product capabilities
 
-- Student-only registration, verification/recovery, profile, password/session management and Lecturer applications.
+- Student-only immediate registration, password recovery, profile, password/session management and Lecturer applications.
 - CLI-only administrator creation; guarded normal-account management; current database roles and revocable sessions.
 - Catalog disciplines, term-specific classes, instructor assignments, durable enrollment/removal, schedules, overrides and announcements.
 - PUBLIC/COURSE resource audiences, private attachments, material-change resubmission, immutable review decisions and archival.
@@ -67,7 +67,7 @@ npm ci
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Edit the private `backend-node/.env`. At minimum set `DATABASE_URL`, a strong `SECRET_KEY`, `APP_TIMEZONE`, `STORAGE_PATH`, `EMAIL_OUTBOX_PATH`, `FRONTEND_URL` and exact `CORS_ORIGINS`. Use the Node URL scheme `postgresql://`, not `postgresql+psycopg://`. Do not overwrite an existing environment file.
+Edit the private `backend-node/.env`. At minimum set `DATABASE_URL`, a strong `SECRET_KEY`, `APP_TIMEZONE`, `STORAGE_PATH`, `FRONTEND_URL`, exact `CORS_ORIGINS`, and the email-backend fields described below. Use the Node URL scheme `postgresql://`, not `postgresql+psycopg://`. Do not overwrite an existing environment file.
 
 ```powershell
 npm run db:deploy
@@ -123,6 +123,29 @@ Preserve an existing frontend environment instead of overwriting it. Its API def
 | [Liveness](http://127.0.0.1:8000/api/v1/health) | Dependency-free liveness |
 | [Readiness](http://127.0.0.1:8000/api/v1/ready) | Safe PostgreSQL/private-storage check |
 
+## Transactional email
+
+Local development remains dependency-free and does not require a Resend account:
+
+```dotenv
+EMAIL_BACKEND=development
+EMAIL_OUTBOX_PATH=private-mail
+FRONTEND_URL=http://127.0.0.1:5173
+```
+
+Password-reset messages are written as private JSON files under `backend-node/private-mail/` (or the configured absolute `EMAIL_OUTBOX_PATH`). From `backend-node`, inspect the newest message locally with `Get-ChildItem private-mail/*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | Get-Content`. Public Student registration does not create an email or account token. The directory is Git-ignored and has no HTTP route; never mount, publish or copy it into the frontend.
+
+For real delivery, first add a domain you own to Resend, publish the Resend-provided SPF and DKIM DNS records, wait for the domain to show verified, and create a restricted sending API key. Then set these values only in the private backend environment:
+
+```dotenv
+EMAIL_BACKEND=resend
+RESEND_API_KEY=<secret>
+EMAIL_FROM=EduVault <no-reply@your-verified-domain.example>
+FRONTEND_URL=https://learn.your-university.example
+```
+
+`EMAIL_FROM` must use the verified domain (including the exact subdomain, if one was verified). Restart the backend after changing configuration, create or select a disposable Student account, and complete the forgot/reset flow as a real-domain acceptance test. Registration is immediately usable and sends no transactional email. Automated tests use fakes and never send internet email. Staging/production rejects development delivery; selecting Resend fails startup when its key, sender, or explicit valid frontend origin is missing. `RESEND_API_KEY` is never a Vite variable and must not appear in frontend source or logs.
+
 ## Verification and maintenance
 
 From `backend-node`:
@@ -160,9 +183,9 @@ Frontend verification remains `npm run test:run`, `npm run lint`, and `npm run b
 
 Private uploads and the development email outbox have no public HTTP mount. Store only server-generated file keys. PDF preview creates no download event; every authorized explicit download records exactly one snapshot after opening the private object and before transfer. MP4 ranges create neither views nor downloads.
 
-Access JWTs stay in frontend memory. Refresh/media credentials are host-only HttpOnly cookies, with Secure in staging/production. Protected requests reload the active verified database user and owned live session; token roles do not grant authority. Deactivation/reset revoke sessions, and reactivation cannot restore them. Google uses state, nonce, PKCE and maintained signature/claim verification; email matches never automatically link accounts.
+Access JWTs stay in frontend memory. Refresh/media credentials are host-only HttpOnly cookies, with Secure in staging/production. Protected requests reload the active database user and owned live session; token roles do not grant authority. The retained nullable `email_verified_at` field is compatibility metadata, not an authorization gate; new password registrations populate it and historical null accounts may sign in. Deactivation/reset revoke sessions, and reactivation cannot restore them. Google uses state, nonce, PKCE and maintained signature/claim verification; email matches never automatically link accounts.
 
-Development verification/reset messages are private JSON files under the configured outbox. Inspect them locally; never serve or publish that directory. Staging/production forbids this backend. A production email provider is **not implemented**.
+Development password-reset messages remain private JSON files under the configured outbox. Resend is the opt-in server-side production transport for reset delivery. Provider errors and responses are not returned to account endpoints, and delivery logs contain only the backend and message purpose—not recipients, links, tokens, credentials or provider payloads.
 
 Staging/production requires a strong non-placeholder secret and explicit institutional timezone. Use HTTPS/same-site deployment and exact CORS origins. A future proxy must redact OAuth callback queries as well. Rate limits and the two-worker extraction cap are process-local, reset on restart and do not coordinate multiple instances.
 
@@ -174,7 +197,7 @@ Keep `AI_PROVIDER=disabled` unless external processing is approved. Deterministi
 
 The optional official OpenAI SDK adapter requires `AI_PROVIDER=openai`, `AI_MODEL` and `AI_API_KEY` in the private backend environment only. It sends bounded authorized question/excerpts, has no tools or write actions, uses server-built citations, `store=false`, and never replays historical conversations. This is not a zero-retention guarantee. User-authored questions/material can contain personal information; no automatic PII scrubber is claimed. No real Google or AI credentials were provisioned or used in migration tests.
 
-Cloud storage/hosting, production mail, Redis/distributed queues, antivirus, transcoding and live-provider deployment belong to Phase 14. Grades, attendance, assignments, exams, payments and direct messaging are not added.
+Cloud storage/hosting, Redis/distributed queues, antivirus, transcoding and deployment operations remain Phase 14 work. Real-domain Resend password-reset acceptance is manual because no credential or internet email is used by automated tests. Grades, attendance, assignments, exams, payments and direct messaging are not added.
 
 ## Documentation
 

@@ -49,6 +49,7 @@
     "pdfjs-dist": "6.3.289",
     "pg": "8.23.0",
     "reflect-metadata": "0.2.2",
+    "resend": "6.28.0",
     "rxjs": "7.8.2",
     "saxes": "6.0.0",
     "yauzl": "3.4.0",

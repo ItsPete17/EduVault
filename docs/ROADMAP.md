@@ -168,6 +168,23 @@ Run the Phase 1–11 manual acceptance checklist on real browsers/devices, test 
 
 See [Phase 13 report](PHASE13_REPORT.md). No deployment or Git history operation is part of the migration. FastAPI source is retained for reference/recovery, not required by the active runtime.
 
+## Post-Phase 13 — Transactional email
+
+- [x] Preserve the private development JSON outbox and its no-HTTP boundary
+- [x] Add the official Resend Node SDK behind the account email service
+- [x] Send branded password-reset messages using existing one-use tokens and `FRONTEND_URL` fragment links
+- [x] Fail Resend configuration safely when the key, sender or required production frontend origin is absent
+- [x] Mock provider success/failure in tests; preserve neutral recovery responses, expiry, one-use consumption and reset session revocation
+- [ ] Configure a verified institutional sending domain and perform the manual live-inbox acceptance test
+
+## Post-Phase 13 — Immediate Student registration
+
+- [x] Make public password registration immediately usable while preserving Student-only role assignment
+- [x] Populate retained `email_verified_at` compatibility metadata for new registrations without using it as an authorization gate
+- [x] Permit historical null-verification accounts to login/refresh/access with the normal password, active-account and session checks
+- [x] Retire verification/resend API endpoints and frontend routes; registration creates no token, outbox file or Resend request
+- [x] Preserve neutral, expiring, one-use password reset and revoke every session after a successful reset
+
 ## Recommended Phase 14 — Deployment readiness (not implemented)
 
-Finish manual Phase 1–12 acceptance first. Separately authorize production email, same-site HTTPS/proxy configuration and secret/log redaction, private cloud storage with range-efficient adapter methods, backup/restore drills, worker hardening, monitoring and cost controls. Reassess process-local rate limits before multiple instances. No deployment, paid provisioning or broader LMS functionality is implicitly authorized.
+Finish manual Phase 1–12 acceptance and the live-domain Resend check first. Separately authorize same-site HTTPS/proxy configuration and secret/log redaction, private cloud storage with range-efficient adapter methods, backup/restore drills, delivery/bounce monitoring, worker hardening and cost controls. Reassess process-local rate limits before multiple instances. No deployment, paid provisioning or broader LMS functionality is implicitly authorized.

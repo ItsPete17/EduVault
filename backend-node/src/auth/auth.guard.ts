@@ -28,7 +28,7 @@ export class AuthenticationGuard implements CanActivate {
     }
     const identity = await decodeAccess(this.configuration.value.secretKey, match[1]!);
     const session = await this.database.user_sessions.findUnique({ where: { id: identity.sessionId }, include: { users: true } });
-    if (!session || session.user_id !== identity.userId || session.revoked_at || session.expires_at <= new Date() || !session.users.is_active || !session.users.email_verified_at) throw unauthenticated();
+    if (!session || session.user_id !== identity.userId || session.revoked_at || session.expires_at <= new Date() || !session.users.is_active) throw unauthenticated();
     request.actor = session.users;
     request.sessionId = session.id;
     const roles = this.reflector.getAllAndOverride<user_role[] | undefined>('auth:roles', [context.getHandler(), context.getClass()]);

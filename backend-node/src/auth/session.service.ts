@@ -30,7 +30,7 @@ export class SessionService {
     return { access_token: await accessToken(this.configuration.value.secretKey, user, session.id, seconds), token_type: 'bearer', expires_in: seconds };
   }
   async issueLocked(tx: Transaction, user: Actor, remember: boolean, agent: string, method = 'password') {
-    if (!user.is_active || !user.email_verified_at) throw unauthenticated();
+    if (!user.is_active) throw unauthenticated();
     const now = new Date();
     const settings = this.configuration.value;
     const active = await tx.user_sessions.findMany({ where: { user_id: user.id, revoked_at: null, expires_at: { gt: now } }, orderBy: { created_at: 'desc' }, take: 100 });
@@ -57,7 +57,7 @@ export class SessionService {
         await revokeSessions(tx, session.user_id, { sessionId: session.id });
         return null; // Commit revocation BEFORE emitting 401; throwing here would roll it back.
       }
-      if (!user?.is_active || !user.email_verified_at || session.revoked_at || session.expires_at <= new Date()) throw unauthenticated();
+      if (!user?.is_active || session.revoked_at || session.expires_at <= new Date()) throw unauthenticated();
       const now = new Date();
       const replacement = randomToken();
       await tx.refresh_credentials.update({ where: { token_hash: digest }, data: { used_at: now } });

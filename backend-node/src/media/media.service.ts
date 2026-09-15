@@ -68,7 +68,7 @@ export class MediaService {
       [sid,uid] = value as [string,number,number,number];
     } catch { throw new ApiError(401,'Video authorization expired. Reopen the player.'); }
     const session = await this.database.user_sessions.findUnique({ where: { id: sid }, include: { users: true } });
-    if (!session || session.user_id !== uid || session.revoked_at || session.expires_at <= new Date() || !session.users.is_active || !session.users.email_verified_at) throw new ApiError(401,'Video session is no longer available.');
+    if (!session || session.user_id !== uid || session.revoked_at || session.expires_at <= new Date() || !session.users.is_active) throw new ApiError(401,'Video session is no longer available.');
     return session.users;
   }
   async stream(resourceId: number, fileId: number, request: Request, response: Response): Promise<void> {

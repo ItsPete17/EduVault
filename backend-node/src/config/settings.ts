@@ -2,6 +2,7 @@ import { Injectable, Global, Module } from '@nestjs/common';
 import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { validatedEmail } from '../common/email';
 
 const integer = (fallback: number, minimum: number, maximum: number) => z.coerce.number().int().min(minimum).max(maximum).default(fallback);
 const boolean = z.preprocess(value => typeof value === 'string' ? ({ true: true, false: false, '1': true, '0': false }[value.toLowerCase()]) : value, z.boolean());
@@ -12,13 +13,14 @@ const schema = z.object({
   databaseUrl: z.string().default('postgresql://eduvault:eduvault@localhost:5432/eduvault'),
   secretKey: z.string().default('development-only-change-me'),
   accessTokenExpireMinutes: integer(15, 1, 60), sessionHours: integer(8, 1, 24),
-  rememberedSessionDays: integer(30, 1, 90), verificationTokenMinutes: integer(1440, 5, 2880), resetTokenMinutes: integer(30, 5, 120),
+  rememberedSessionDays: integer(30, 1, 90), resetTokenMinutes: integer(30, 5, 120),
   accountRateLimitRequests: integer(10, 1, 100), accountRateLimitWindowSeconds: integer(300, 1, 3600),
-  emailBackend: z.enum(['development', 'disabled']).optional(),
+  emailBackend: z.enum(['development', 'resend', 'disabled']).optional(),
   emailOutboxPath: z.string().default('private-mail'), frontendUrl: z.string().default('http://127.0.0.1:5173'),
+  resendApiKey: z.string().max(512).default(''), emailFrom: z.string().max(512).default(''),
   googleClientId: z.string().default(''), googleClientSecret: z.string().default(''),
   googleRedirectUri: z.string().default('http://127.0.0.1:8000/api/v1/auth/google/callback'),
-  corsOrigins: z.array(z.string()).min(1).default(['http://localhost:5173', 'http://127.0.0.1:5173']),
+  corsOrigins: z.array(z.string()).min(1).default(['http://127.0.0.1:5173']),
   storagePath: z.string().default('storage'), maxUploadSizeMb: integer(100, 1, 1024),
   rateLimitEnabled: boolean.default(true), authRateLimitRequests: integer(10, 1, 1000), authRateLimitWindowSeconds: integer(60, 1, 3600),
   uploadRateLimitRequests: integer(30, 1, 1000), uploadRateLimitWindowSeconds: integer(60, 1, 3600),
@@ -65,6 +67,15 @@ export function parseSettings(environment: NodeJS.ProcessEnv): Settings {
   const production = ['staging', 'production'].includes(settings.appEnv);
   settings.emailBackend ??= production ? 'disabled' : 'development';
   if (production && settings.emailBackend === 'development') throw new ConfigurationError('EMAIL_BACKEND: development delivery is forbidden');
+  settings.resendApiKey = settings.resendApiKey.trim();
+  settings.emailFrom = settings.emailFrom.trim();
+  if (settings.emailBackend === 'resend') {
+    if (!settings.resendApiKey) throw new ConfigurationError('RESEND_API_KEY');
+    if (!settings.emailFrom) throw new ConfigurationError('EMAIL_FROM');
+    try { validatedEmail(settings.emailFrom); }
+    catch { throw new ConfigurationError('EMAIL_FROM'); }
+    if (production && !environment.FRONTEND_URL?.trim()) throw new ConfigurationError('FRONTEND_URL: explicitly required for Resend delivery');
+  }
   if (production && !environment.APP_TIMEZONE) throw new ConfigurationError('APP_TIMEZONE: explicitly required');
   try { new Intl.DateTimeFormat('en', { timeZone: settings.appTimezone }).format(); }
   catch { throw new ConfigurationError('APP_TIMEZONE'); }

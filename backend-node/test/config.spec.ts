@@ -22,6 +22,10 @@ describe('runtime configuration', () => {
   test('retains convenient development defaults', () => {
     const settings = parseSettings({});
     expect(settings.emailBackend).toBe('development');
+    expect(settings.resendApiKey).toBe('');
+    expect(settings.emailFrom).toBe('');
+    expect(settings.frontendUrl).toBe('http://127.0.0.1:5173');
+    expect(settings.corsOrigins).toEqual(['http://127.0.0.1:5173']);
     expect(settings.apiV1Prefix).toBe('/api/v1');
     expect(settings.accessTokenExpireMinutes).toBe(15);
   });
@@ -38,6 +42,15 @@ describe('runtime configuration', () => {
   });
   test('production must be explicit and disables development email', () => {
     expect(parseSettings({ APP_ENV: 'production', SECRET_KEY: 'a'.repeat(40), APP_TIMEZONE: 'Asia/Bangkok' }).emailBackend).toBe('disabled');
+  });
+  test('Resend validates credentials, sender and an explicit production frontend URL', () => {
+    const production = { APP_ENV: 'production', SECRET_KEY: 'a'.repeat(40), APP_TIMEZONE: 'Asia/Bangkok', EMAIL_BACKEND: 'resend' };
+    expect(() => parseSettings(production)).toThrow('RESEND_API_KEY');
+    expect(() => parseSettings({ ...production, RESEND_API_KEY: 're_test_secret' })).toThrow('EMAIL_FROM');
+    expect(() => parseSettings({ ...production, RESEND_API_KEY: 're_test_secret', EMAIL_FROM: 'not-an-address' })).toThrow('EMAIL_FROM');
+    expect(() => parseSettings({ ...production, RESEND_API_KEY: 're_test_secret', EMAIL_FROM: 'EduVault <no-reply@example.edu>' })).toThrow('FRONTEND_URL');
+    expect(() => parseSettings({ ...production, RESEND_API_KEY: 're_test_secret', EMAIL_FROM: 'EduVault <no-reply@example.edu>', FRONTEND_URL: 'localhost:5173' })).toThrow('FRONTEND_URL');
+    expect(parseSettings({ ...production, RESEND_API_KEY: 're_test_secret', EMAIL_FROM: 'EduVault <no-reply@example.edu>', FRONTEND_URL: 'https://learn.example.edu' }).emailBackend).toBe('resend');
   });
   test('normalizes exact origins and booleans', () => {
     const settings = parseSettings({ CORS_ORIGINS: '[" https://example.edu/ ","https://example.edu"]', RATE_LIMIT_ENABLED: 'false' });

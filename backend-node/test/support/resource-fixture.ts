@@ -1,7 +1,7 @@
-import { verified, login, passphrase, Context } from './context';
+import { registered, login, passphrase, Context } from './context';
 export const pdf = Buffer.from('%PDF-1.7\nDisposable migration fixture\n%%EOF');
 export async function fixture(context: Context) {
-  const studentId = await verified(context);
+  const studentId = await registered(context);
   const student = (await login(context)).body.access_token as string;
   const password = (await context.database.users.findUniqueOrThrow({ where: { id: studentId } })).hashed_password;
   const tokens: string[] = [];

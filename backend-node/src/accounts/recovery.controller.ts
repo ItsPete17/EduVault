@@ -5,7 +5,7 @@ import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { Public } from '../auth/auth.guard';
-import { emailInput, resetInput, tokenInput } from '../auth/auth.schemas';
+import { emailInput, resetInput } from '../auth/auth.schemas';
 import { refreshCookie, SessionService } from '../auth/session.service';
 import { BodyContract, SchemaPipe } from '../common/validation';
 import { RateLimit } from '../common/rate-limit';
@@ -17,18 +17,12 @@ import { AccountService, neutralMail } from './account.service';
 export class RecoveryController {
   constructor(private readonly accounts: AccountService, private readonly sessions: SessionService) {}
   @ResponseContract(Extra.Message, 200)
-  @Post('verification/resend') @HttpCode(200) @RateLimit('account') @BodyContract(emailInput)
-  async resend(@Body(new SchemaPipe(emailInput)) data: z.infer<typeof emailInput>) { await this.accounts.sendToken(data.email, 'verify_email'); return neutralMail; }
-  @ResponseContract(Extra.Message, 200)
-  @Post('verify-email') @HttpCode(200) @RateLimit('account') @BodyContract(tokenInput)
-  async verify(@Body(new SchemaPipe(tokenInput)) data: z.infer<typeof tokenInput>) { await this.accounts.consume(data.token, 'verify_email'); return { message: 'Email verified. You can now sign in.' }; }
-  @ResponseContract(Extra.Message, 200)
   @Post('forgot-password') @HttpCode(200) @RateLimit('account') @BodyContract(emailInput)
-  async forgot(@Body(new SchemaPipe(emailInput)) data: z.infer<typeof emailInput>) { await this.accounts.sendToken(data.email, 'reset_password'); return neutralMail; }
+  async forgot(@Body(new SchemaPipe(emailInput)) data: z.infer<typeof emailInput>) { await this.accounts.sendPasswordReset(data.email); return neutralMail; }
   @ResponseContract(Extra.Message, 200)
   @Post('reset-password') @HttpCode(200) @RateLimit('account') @BodyContract(resetInput)
   async reset(@Body(new SchemaPipe(resetInput)) data: z.infer<typeof resetInput>, @Res({ passthrough: true }) response: Response) {
-    await this.accounts.consume(data.token, 'reset_password', data.new_password);
+    await this.accounts.resetPassword(data.token, data.new_password);
     this.sessions.clearCookie(response);
     return { message: 'Password reset. Sign in again on each device.' };
   }

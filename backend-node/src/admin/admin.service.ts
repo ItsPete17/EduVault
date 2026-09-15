@@ -63,7 +63,7 @@ export class AdminService {
     const user = await this.database.users.findUnique({ where: { id } });
     if (!user) throw notFound('Account not found.');
     if (user.role === 'admin') throw conflict('Administrator accounts are read-only here.');
-    await this.accounts.sendToken(user.email, 'reset_password');
+    await this.accounts.sendPasswordReset(user.email);
     return neutralMail;
   }
 }

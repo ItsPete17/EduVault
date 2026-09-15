@@ -49,8 +49,6 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/forgot-password" element={<AccountRecoveryPage key="forgot" mode="forgot" />} />
       <Route path="/reset-password" element={<AccountRecoveryPage key="reset" mode="reset" />} />
-      <Route path="/verify-email" element={<AccountRecoveryPage key="verify" mode="verify" />} />
-      <Route path="/resend-verification" element={<AccountRecoveryPage key="resend" mode="resend" />} />
       <Route path="/auth/callback" element={<GoogleCallbackPage />} />
       <Route element={<GuestRoute />}>
         <Route path="/login" element={<LoginPage />} />

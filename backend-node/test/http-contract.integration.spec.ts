@@ -4,16 +4,19 @@ import { Configuration } from '../src/config/settings';
 import { progressInput } from '../src/media/media.service';
 import { CatalogService } from '../src/catalog/catalog.service';
 import { validateOpenApi } from '../scripts/lib/openapi';
-import { isolated, verified, login, origin } from './support/context';
+import { isolated, registered, login, origin } from './support/context';
 
 describe('HTTP and generated route contract', () => {
   jest.setTimeout(120000);
   test('real controllers expose every reference API method/path and do not publish the hidden root', () => isolated(async context => {
     const reference = JSON.parse(await readFile('test/reference/openapi-fastapi.json','utf8')) as { paths: Record<string,Record<string,unknown>> };
     const document = await context.api.get('/openapi.json').expect(200);
-    expect(validateOpenApi(document.body)).toBeGreaterThan(96);
+    expect(validateOpenApi(document.body)).toBeGreaterThan(94);
     const pairs = (paths: Record<string,Record<string,unknown>>) => Object.entries(paths).flatMap(([path,operations]) => Object.keys(operations).filter(method => ['get','post','put','patch','delete','options','head'].includes(method)).map(method => method.toUpperCase()+' '+path)).sort();
-    expect(pairs(document.body.paths)).toEqual(pairs(reference.paths));
+    const retired = new Set(['POST /api/v1/auth/verification/resend','POST /api/v1/auth/verify-email']);
+    expect(pairs(document.body.paths)).toEqual(pairs(reference.paths).filter(pair => !retired.has(pair)));
+    expect(document.body.paths['/api/v1/auth/verification/resend']).toBeUndefined();
+    expect(document.body.paths['/api/v1/auth/verify-email']).toBeUndefined();
     expect(document.body.paths['/']).toBeUndefined();
     expect(document.body.paths['/api/v1/assistant/query'].post.requestBody.content['application/json'].schema.properties.question).toMatchObject({ type: 'string',minLength: 1,maxLength: 2000 });
     expect(document.body.paths['/api/v1/auth/google/start'].post.requestBody.content['application/json'].schema.properties.purpose.enum).toEqual(['login','link']);
@@ -56,7 +59,7 @@ describe('HTTP and generated route contract', () => {
     expect(malformed.body.detail[0]).toMatchObject({ msg: 'JSON decode error',type: 'json_invalid' });
     expect(JSON.stringify(malformed.body)).not.toContain('private-not-logged'); expect(malformed.headers['x-request-id']).toBeDefined();
     const path = await context.api.get('/api/v1/categories/not-an-id').expect(422); expect(path.body.detail[0].loc[0]).toBe('path');
-    await verified(context); const session = await login(context);
+    await registered(context); const session = await login(context);
     const claims = decodeJwt(session.body.access_token), secret = new TextEncoder().encode(context.app.get(Configuration).value.secretKey);
     const future = await new SignJWT({ ...claims,iat: Math.floor(Date.now()/1000)+3600,exp: Math.floor(Date.now()/1000)+7200 }).setProtectedHeader({ alg: 'HS256' }).sign(secret);
     await context.api.get('/api/v1/account').auth(future,{ type: 'bearer' }).expect(401);

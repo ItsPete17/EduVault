@@ -1,10 +1,10 @@
 import { Client } from 'pg';
 import { Configuration } from '../src/config/settings';
-import { isolated, verified, login } from './support/context';
+import { isolated, registered, login } from './support/context';
 
 test('ORM timestamps represent the same instants to an independent PostgreSQL client', () => isolated(async context => {
   const before = Date.now();
-  const id = await verified(context);
+  const id = await registered(context);
   await login(context);
   const client = new Client({ connectionString: context.app.get(Configuration).value.databaseUrl });
   await client.connect();

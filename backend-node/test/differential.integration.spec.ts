@@ -12,7 +12,7 @@ test('matches reference HTTP reads across anonymous, current, removed, inactive 
     '/notifications','/notifications/unread-count','/download-history','/view-history','/saved-resources','/saved-resources/status?resource_ids=1&resource_ids=4',
     '/analytics/me','/analytics/lecturer','/analytics/admin','/assistant/capabilities','/assistant/history'];
   const failures: string[] = [];
-  for (const actor of ['anonymous','student','lecturer','admin','removed','inactive','unverified']) {
+  for (const actor of ['anonymous','student','lecturer','admin','removed','inactive']) {
     for (const path of paths) {
       const headers: Record<string,string> = { 'X-Request-ID': 'phase13-differential' };
       if (pair.tokens[actor]) headers.Authorization = 'Bearer '+pair.tokens[actor];
@@ -23,6 +23,10 @@ test('matches reference HTTP reads across anonymous, current, removed, inactive 
     }
   }
   if (failures.length) throw new Error(`${failures.length} HTTP comparisons failed:\n`+failures.slice(0,30).join('\n\n'));
+  const legacy = { method: 'GET' as const,path: '/api/v1/account',headers: { Authorization: 'Bearer '+pair.tokens.unverified,'X-Request-ID': 'phase13-differential' } };
+  const reference = await pair.reference(legacy), candidate = await pair.candidate(legacy);
+  expect(reference.status).not.toBe(200);
+  expect(candidate.status).toBe(200);
 }),240000);
 
 test('matches reference validation, form authentication and transactional metadata writes', () => differential(async pair => {
@@ -31,12 +35,10 @@ test('matches reference validation, form authentication and transactional metada
     { method: 'POST',path: '/auth/register',body: { full_name: 'Valid Student',email: 'valid@example.edu',password: 'Valid fixture password',role: 'admin' } },
     { method: 'POST',path: '/auth/register',body: { full_name: 'A',email: 'valid@example.edu',password: 'Valid fixture password' } },
     { method: 'POST',path: '/auth/register',body: { full_name: '  ',email: 'valid@example.edu',password: 'Valid fixture password' } },
-    { method: 'POST',path: '/auth/register',body: { full_name: 'Valid Student',email: 'valid@example.edu',password: 'Valid fixture password' } },
     { method: 'POST',path: '/auth/login',body: { username: 'historical.student@example.edu',password: 'Historical fixture password' } },
     { method: 'POST',path: '/auth/login',form: 'username=unknown%40example.edu&password=wrong' },
     { method: 'POST',path: '/auth/login',form: 'username=&password=' },
     { method: 'POST',path: '/auth/login',form: 'username=unknown%40example.edu&password=wrong&grant_type=' },
-    { method: 'POST',path: '/auth/login',form: 'username=unverified%40example.edu&password=Historical+fixture+password' },
     { actor: 'student',method: 'POST',path: '/categories',body: { name: 'A category',slug: 'a-category' } },
     { actor: 'admin',method: 'POST',path: '/categories',body: { name: 'A category',slug: 'a-category' },status: 201 },
     { actor: 'admin',method: 'POST',path: '/categories',body: { name: 'A category',slug: 'a-category' },status: 409 },
@@ -77,6 +79,15 @@ test('matches reference validation, form authentication and transactional metada
     } catch (error) { failures.push((item.actor ?? 'anonymous')+' '+item.method+' '+item.path+'\n'+(error instanceof Error ? error.message : 'Mismatch')); }
   }
   if (failures.length) throw new Error(`${failures.length} write/validation comparisons failed:\n`+failures.join('\n\n'));
+  const registrationBody = Buffer.from(JSON.stringify({ full_name: 'Immediate Student',email: 'immediate@example.edu',password: 'Valid fixture password' })).toString('base64');
+  const registration = { method: 'POST' as const,path: '/api/v1/auth/register',headers: { 'Content-Type': 'application/json','X-Request-ID': 'phase13-differential' },body: registrationBody };
+  const currentRegistration = await pair.candidate(registration);
+  expect(currentRegistration.status).toBe(201);
+  const currentUser = JSON.parse(Buffer.from(currentRegistration.body,'base64').toString()) as { email_verified_at: string | null; role: string };
+  expect(currentUser.email_verified_at).toEqual(expect.any(String)); expect(currentUser.role).toBe('student');
+  const loginBody = Buffer.from('username=immediate%40example.edu&password=Valid+fixture+password').toString('base64');
+  const immediateLogin = { method: 'POST' as const,path: '/api/v1/auth/login',headers: { 'Content-Type': 'application/x-www-form-urlencoded','X-Request-ID': 'phase13-differential' },body: loginBody };
+  expect((await pair.candidate(immediateLogin)).status).toBe(200);
 }),180000);
 
 test('matches exact private bytes and ranges with media credentials issued by either runtime', () => differential(async pair => {

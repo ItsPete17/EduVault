@@ -6,57 +6,48 @@ import { Actor } from '../auth/auth.guard';
 import { hashPassword, randomToken, tokenDigest, verifyPassword } from '../auth/security';
 import { invalidateTokens, lockUser, revokeSessions } from '../auth/identity.repository';
 import { ApiError, unauthenticated } from '../common/errors';
-import { audit } from '../common/http';
 import { notifyUser } from '../notifications/notices';
 import { EmailService } from './email.service';
 
 export const neutralMail = { message: 'If an eligible account exists, an email with the next step has been sent.' };
-type TokenPurpose = 'verify_email' | 'reset_password';
 const invalidLink = () => new ApiError(400, 'This link is invalid, expired, or already used.');
 
 @Injectable()
 export class AccountService {
   constructor(private readonly database: Database, private readonly configuration: Configuration, private readonly email: EmailService) {}
-  async sendToken(email: string, purpose: TokenPurpose): Promise<void> {
+  async sendPasswordReset(email: string): Promise<void> {
     const initial = await this.database.users.findUnique({ where: { email: normalizeEmail(email) } });
     if (!initial) return;
     const settings = this.configuration.value;
     const result = await this.database.$transaction(async tx => {
       const user = await lockUser(tx, initial.id);
-      if (!user?.is_active || settings.emailBackend === 'disabled' || (purpose === 'verify_email' ? user.email_verified_at !== null : user.email_verified_at === null)) return null;
+      if (!user?.is_active || settings.emailBackend === 'disabled') return null;
       const now = new Date();
-      const latest = await tx.account_tokens.findFirst({ where: { user_id: user.id, purpose }, orderBy: { created_at: 'desc' } });
+      const latest = await tx.account_tokens.findFirst({ where: { user_id: user.id, purpose: 'reset_password' }, orderBy: { created_at: 'desc' } });
       if (latest && latest.created_at.getTime() > now.getTime() - 60000) return null;
       const raw = randomToken();
-      await invalidateTokens(tx, user.id, purpose);
-      await tx.account_tokens.create({ data: { token_hash: tokenDigest(raw, purpose), user_id: user.id, purpose, email: user.email,
-        created_at: now, expires_at: new Date(now.getTime() + (purpose === 'verify_email' ? settings.verificationTokenMinutes : settings.resetTokenMinutes) * 60000) } });
+      await invalidateTokens(tx, user.id, 'reset_password');
+      await tx.account_tokens.create({ data: { token_hash: tokenDigest(raw, 'reset_password'), user_id: user.id, purpose: 'reset_password', email: user.email,
+        created_at: now, expires_at: new Date(now.getTime() + settings.resetTokenMinutes * 60000) } });
       return { raw, email: user.email };
     });
     if (!result) return;
-    const page = purpose === 'verify_email' ? '/verify-email' : '/reset-password';
-    try { await this.email.deliver(result.email, purpose, settings.frontendUrl + page + '#token=' + result.raw); }
-    catch { audit('mail_failed'); }
+    try { await this.email.deliver(result.email, settings.frontendUrl + '/reset-password#token=' + result.raw); }
+    catch { /* EmailService safely audits delivery failures; account responses remain neutral. */ }
   }
-  async consume(raw: string, purpose: TokenPurpose, password?: string): Promise<void> {
-    const digest = tokenDigest(raw, purpose);
+  async resetPassword(raw: string, password: string): Promise<void> {
+    const digest = tokenDigest(raw, 'reset_password');
     const initial = await this.database.account_tokens.findUnique({ where: { token_hash: digest } });
     if (!initial) throw invalidLink();
     await this.database.$transaction(async tx => {
       const user = await lockUser(tx, initial.user_id);
       const token = await tx.account_tokens.findUnique({ where: { token_hash: digest } });
-      if (!user?.is_active || !token || token.consumed_at || token.expires_at <= new Date() || token.purpose !== purpose || token.email !== user.email) throw invalidLink();
+      if (!user?.is_active || !token || token.consumed_at || token.expires_at <= new Date() || token.purpose !== 'reset_password' || token.email !== user.email) throw invalidLink();
       const now = new Date();
-      if (purpose === 'verify_email') {
-        if (user.email_verified_at) throw invalidLink();
-        await tx.users.update({ where: { id: user.id }, data: { email_verified_at: now, updated_at: now } });
-      } else {
-        if (!user.email_verified_at || password === undefined) throw invalidLink();
-        await tx.users.update({ where: { id: user.id }, data: { hashed_password: await hashPassword(password), password_changed_at: now, updated_at: now } });
-        await revokeSessions(tx, user.id);
-      }
+      await tx.users.update({ where: { id: user.id }, data: { hashed_password: await hashPassword(password), password_changed_at: now, updated_at: now } });
+      await revokeSessions(tx, user.id);
       await invalidateTokens(tx, user.id);
-      await notifyUser(tx, user.id, purpose === 'verify_email' ? 'email_verified' : 'password_reset');
+      await notifyUser(tx, user.id, 'password_reset');
     }, { timeout: 20000 });
   }
   async profile(user: Actor) {

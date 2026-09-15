@@ -69,19 +69,16 @@ async function main() {
       const post = (value: unknown,token?: string): RequestInit => ({ method: 'POST',headers: { 'Content-Type': 'application/json',...(token ? { Authorization: 'Bearer '+token } : {}) },body: JSON.stringify(value) });
       const auth = (token: string): RequestInit => ({ headers: { Authorization: 'Bearer '+token } });
       await json('liveness','/api/v1/health',200); await json('readiness','/api/v1/ready',200);
-      const document = await json<OpenAPIObject>('OpenAPI','/openapi.json',200); validateOpenApi(document); assert.equal(Object.keys(document.paths).length,96);
+      const document = await json<OpenAPIObject>('OpenAPI','/openapi.json',200); validateOpenApi(document); assert.equal(Object.keys(document.paths).length,94);
       await (await request('Swagger','/docs/',200)).text(); await (await request('ReDoc','/redoc',200)).text();
       const login = async (email: string) => {
         const result = await json<{ access_token: string }>('login','/api/v1/auth/login',200,{ method: 'POST',headers: { 'Content-Type': 'application/x-www-form-urlencoded',Origin: origin },body: new URLSearchParams({ username: email,password }) });
         return result.access_token;
       };
       const admin = await login('admin@release.example.edu'), lecturer = await login('lecturer@release.example.edu');
-      const registered = await json<{ role: string; email_verified_at: null }>('Student registration','/api/v1/auth/register',201,post({ full_name: 'Release Student',email: 'student@release.example.edu',password }));
-      assert.equal(registered.role,'student'); assert.equal(registered.email_verified_at,null);
-      const mails = await readdir(join(root,'mail')); assert.equal(mails.length,1);
-      const mail = JSON.parse(await readFile(join(root,'mail',mails[0]!),'utf8')) as { link: string; purpose: string }; assert.equal(mail.purpose,'verify_email');
-      const token = new URLSearchParams(new URL(mail.link).hash.slice(1)).get('token'); assert.ok(token);
-      await json('email verification','/api/v1/auth/verify-email',200,post({ token }));
+      const registered = await json<{ role: string; email_verified_at: string }>('Student registration','/api/v1/auth/register',201,post({ full_name: 'Release Student',email: 'student@release.example.edu',password }));
+      assert.equal(registered.role,'student'); assert.ok(registered.email_verified_at);
+      await assert.rejects(readdir(join(root,'mail')),error => (error as NodeJS.ErrnoException).code === 'ENOENT');
       const student = await login('student@release.example.edu');
       const resource = await json<{ id: number; status: string }>('resource creation','/api/v1/resources',201,post({ title: 'Release validation material',description: 'A complete private-file review and learning lifecycle.',category_id: 1,subject_id: 1 },lecturer));
       assert.equal(resource.status,'pending'); const resourcePath = '/api/v1/resources/'+resource.id;

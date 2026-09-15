@@ -12,6 +12,7 @@ import { getStoredAccessToken, storeAccessToken, SESSION_NOTICE_KEY } from '@/fe
 import { apiClient } from '@/services/api'
 import { toApiError } from '@/services/api-error'
 import { LoginPage } from '@/pages/LoginPage'
+import { RegisterPage } from '@/pages/RegisterPage'
 import { account, auth } from './fixtures'
 
 vi.mock('@/components/auth-page-layout', () => ({ AuthPageLayout: ({ children }: { children: ReactNode }) => <>{children}</> }))
@@ -67,14 +68,17 @@ test('network errors remain friendly', () => {
   expect(toApiError(new AxiosError('connection secret'), 'Fallback').message).toContain('API is unavailable')
 })
 
-test('verification-required login offers resend without authenticating', async () => {
-  const login = vi.fn().mockRejectedValue(new AuthenticationError('Verify your email before signing in.', 'verification_required'))
-  render(<AuthContext.Provider value={auth({ status: 'anonymous', user: null, login })}><MemoryRouter><LoginPage /></MemoryRouter></AuthContext.Provider>)
+test('successful registration moves directly to sign-in without verification UX', async () => {
+  const register = vi.fn().mockResolvedValue({ ...account, email: 'student@example.edu' })
+  render(<AuthContext.Provider value={auth({ status: 'anonymous', user: null, register })}><MemoryRouter initialEntries={['/register']}><Routes><Route path="/register" element={<RegisterPage />} /><Route path="/login" element={<LoginPage />} /></Routes></MemoryRouter></AuthContext.Provider>)
+  await userEvent.type(screen.getByLabelText('Full name'), 'Test Student')
   await userEvent.type(screen.getByLabelText('Email address'), 'student@example.edu')
   await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'Test passphrase')
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Verify your email')
-  expect(screen.getByRole('link', { name: 'Resend verification' })).toHaveAttribute('href', '/resend-verification')
+  await userEvent.type(screen.getByLabelText('Confirm password'), 'Test passphrase')
+  await userEvent.click(screen.getByRole('button', { name: 'Create student account' }))
+  expect(register).toHaveBeenCalledWith({ fullName: 'Test Student',email: 'student@example.edu',password: 'Test passphrase' })
+  expect(await screen.findByRole('status')).toHaveTextContent('You can sign in now')
+  expect(screen.queryByText(/verification|verify your email/i)).not.toBeInTheDocument()
 })
 
 test('logout in another tab clears provider state', async () => {

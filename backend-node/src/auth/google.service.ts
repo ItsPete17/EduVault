@@ -33,7 +33,7 @@ export class GoogleIdentityService {
         if (!user || !sid) throw new ApiError(401,'Sign in before connecting Google.');
         const current = await lockUser(tx,user.id);
         const session = await tx.user_sessions.findUnique({ where: { id: sid } });
-        if (!current?.is_active || !current.email_verified_at || !session || session.user_id !== current.id || session.revoked_at || session.expires_at <= new Date()) throw new ApiError(401,'Sign in before connecting Google.');
+        if (!current?.is_active || !session || session.user_id !== current.id || session.revoked_at || session.expires_at <= new Date()) throw new ApiError(401,'Sign in before connecting Google.');
         await this.accounts.reauthenticate(tx,current,sid,data.current_password);
         if (await tx.external_identities.findUnique({ where: { user_id_provider: { user_id: current.id,provider: 'google' } } })) throw conflict('Google is already connected.');
       } else if (user) throw conflict('Sign out first, or connect Google from Settings.');
@@ -69,7 +69,7 @@ export class GoogleIdentityService {
         if (attempt.user_id) {
           const user = await lockUser(tx,attempt.user_id);
           const session = attempt.session_id ? await tx.user_sessions.findUnique({ where: { id: attempt.session_id } }) : null;
-          if (!user?.is_active || !user.email_verified_at || !session || session.user_id !== user.id || session.revoked_at || session.expires_at <= new Date()) throw new ApiError(401,'Sign in again before connecting Google.');
+          if (!user?.is_active || !session || session.user_id !== user.id || session.revoked_at || session.expires_at <= new Date()) throw new ApiError(401,'Sign in again before connecting Google.');
           if (await tx.external_identities.findFirst({ where: { provider: 'google',OR: [{ subject: profile.subject },{ user_id: user.id }] } })) throw conflict('This Google identity cannot be connected.');
           await tx.external_identities.create({ data: { user_id: user.id,provider: 'google',subject: profile.subject } });
           await notifyUser(tx,user.id,'google_connected');
@@ -86,7 +86,7 @@ export class GoogleIdentityService {
           user = await tx.users.create({ data: { full_name: profile.name || 'Google Student',email: profile.email,hashed_password: null,role: 'student',is_active: true,email_verified_at: new Date() } });
           await tx.external_identities.create({ data: { user_id: user.id,provider: 'google',subject: profile.subject } });
         }
-        if (!user.is_active || !user.email_verified_at) throw new ApiError(401,'Google sign-in is unavailable for this account.');
+        if (!user.is_active) throw new ApiError(401,'Google sign-in is unavailable for this account.');
         return { result: 'signed_in' as const,issued: await this.sessions.issueLocked(tx,user,context.remember,agent,'google') };
       });
     } catch (error) {

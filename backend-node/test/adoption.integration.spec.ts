@@ -84,8 +84,10 @@ test('adopts a populated real Alembic 0009 database without rebuilding, rewritin
       expect(await database.download_history.count({ where: { user_id: 1 } })).toBe(3);
       const search = await api.post('/api/v1/assistant/query').auth(login.body.access_token,{ type: 'bearer' }).send({ question: 'Historical algorithms',intent: 'grounded' }).expect(200);
       expect(search.body.sources[0]).toMatchObject({ resource_id: 1,locator: 'Paragraph 1' });
-      await api.post('/api/v1/auth/verify-email').send({ token: 'historical-verification-token' }).expect(200);
-      expect((await database.users.findUniqueOrThrow({ where: { id: 6 } })).email_verified_at).not.toBeNull();
+      await api.post('/api/v1/auth/verify-email').send({ token: 'historical-verification-token' }).expect(404);
+      expect((await database.users.findUniqueOrThrow({ where: { id: 6 } })).email_verified_at).toBeNull();
+      await api.post('/api/v1/auth/login').type('form').send({ username: 'unverified@example.edu',password: 'Historical fixture password' }).expect(200);
+      expect(await database.account_tokens.count({ where: { user_id: 6,purpose: 'verify_email' } })).toBe(1);
       expect(credentials.refresh).toBe(tokenDigest('historical-refresh-credential','refresh'));
       expect((await client.query('SELECT resource_title_snapshot FROM download_history WHERE id=1')).rows[0].resource_title_snapshot).toBe('Immutable downloaded title');
       expect((await client.query('SELECT resource_title_snapshot FROM download_history WHERE id=2')).rows[0].resource_title_snapshot).toBeNull();

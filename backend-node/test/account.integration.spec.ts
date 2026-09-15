@@ -1,9 +1,10 @@
+import { readdir } from 'node:fs/promises';
 import { tokenDigest } from '../src/auth/security';
-import { isolated, verified, login, cookie, mailToken, passphrase, origin } from './support/context';
+import { isolated, registered, login, cookie, mailMessage, passphrase, origin } from './support/context';
 
 describe('real PostgreSQL account and session API', () => {
   test('Admin account safety, current-role authorization and catalog conflicts', () => isolated(async context => {
-    const id = await verified(context);
+    const id = await registered(context);
     const student = await login(context);
     await context.api.post('/api/v1/categories').auth(student.body.access_token, { type: 'bearer' }).send({ name: 'Teaching notes' }).expect(403);
     await context.database.users.update({ where: { id }, data: { role: 'admin' } });
@@ -20,7 +21,7 @@ describe('real PostgreSQL account and session API', () => {
     await context.api.delete(`/api/v1/categories/${category.body.id}`).auth(token, { type: 'bearer' }).expect(204);
   }));
   test('Lecturer requests preserve cancelled/rejected history and only Admin approves', () => isolated(async context => {
-    const id = await verified(context);
+    const id = await registered(context);
     const signedIn = await login(context);
     const token = signedIn.body.access_token as string;
     const input = { reason: 'I teach this university course and need lecturer access.' };
@@ -49,23 +50,34 @@ describe('real PostgreSQL account and session API', () => {
     await context.api.get('/private-mail').expect(404);
     await context.api.get('/api/v1/auth/me').expect(401);
   }));
-  test('registration is unverified Student-only; verification is single-use and private', () => isolated(async context => {
+  test('registration creates an immediately usable Student without verification mail or tokens', () => isolated(async context => {
     await context.api.post('/api/v1/auth/register').send({ full_name: 'Test Student', email: 'student@example.edu', password: passphrase, role: 'admin' }).expect(422);
+    await context.api.post('/api/v1/auth/register').send({ full_name: 'Test Lecturer', email: 'lecturer@example.edu', password: passphrase, role: 'lecturer' }).expect(422);
     const registered = await context.api.post('/api/v1/auth/register').send({ full_name: '  Test   Student  ', email: 'student@example.edu', password: passphrase }).expect(201);
-    expect(registered.body).toMatchObject({ full_name: 'Test Student', role: 'student', email_verified_at: null });
+    expect(registered.body).toMatchObject({ full_name: 'Test Student', role: 'student' });
+    expect(registered.body.email_verified_at).toEqual(expect.any(String));
     expect(registered.body.hashed_password).toBeUndefined();
-    const denied = await context.api.post('/api/v1/auth/login').type('form').send({ username: 'student@example.edu', password: passphrase }).expect(403);
-    expect(denied.body.detail.code).toBe('verification_required');
-    const raw = await mailToken(context.outbox, 'verify_email');
-    const row = await context.database.account_tokens.findUnique({ where: { token_hash: tokenDigest(raw, 'verify_email') } });
-    expect(row).not.toBeNull();
-    await context.api.post('/api/v1/auth/verify-email').send({ token: raw }).expect(200);
-    await context.api.post('/api/v1/auth/verify-email').send({ token: raw }).expect(400);
+    expect(await context.database.account_tokens.count({ where: { purpose: 'verify_email' } })).toBe(0);
+    await expect(readdir(context.outbox)).rejects.toMatchObject({ code: 'ENOENT' });
     const signedIn = await login(context);
     await context.api.get('/api/v1/auth/me').auth(signedIn.body.access_token, { type: 'bearer' }).expect(200);
+    await context.database.users.update({ where: { id: registered.body.id }, data: { email_verified_at: null } });
+    const legacy = await login(context, true);
+    await context.api.get('/api/v1/auth/me').auth(legacy.body.access_token, { type: 'bearer' }).expect(200);
+    await context.api.post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookie(legacy)).expect(200);
+    await context.api.post('/api/v1/auth/login').type('form').send({ username: 'student@example.edu', password: 'wrong password' }).expect(401);
+    await context.database.users.update({ where: { id: registered.body.id }, data: { is_active: false } });
+    await context.api.post('/api/v1/auth/login').type('form').send({ username: 'student@example.edu', password: passphrase }).expect(401);
+    await context.api.get('/api/v1/auth/me').auth(legacy.body.access_token, { type: 'bearer' }).expect(401);
   }));
+  test('registration does not depend on an email provider', () => isolated(async context => {
+    const created = await context.api.post('/api/v1/auth/register').send({ full_name: 'No Mail Student', email: 'student@example.edu', password: passphrase }).expect(201);
+    expect(created.body.role).toBe('student');
+    await login(context);
+    expect(await context.database.account_tokens.count()).toBe(0);
+  }, { EMAIL_BACKEND: 'disabled' }));
   test('Prisma preserves the one-to-many lifetime lecturer-request history while pending stays unique', () => isolated(async context => {
-    const id = await verified(context);
+    const id = await registered(context);
     await context.database.lecturer_access_requests.create({ data: { user_id: id,reason: 'Historical finalized request',status: 'cancelled' } });
     await context.database.lecturer_access_requests.create({ data: { user_id: id,reason: 'Current pending request',status: 'pending' } });
     const user = await context.database.users.findUniqueOrThrow({ where: { id },include: { lecturer_access_requests_lecturer_access_requests_user_idTousers: true } });
@@ -74,7 +86,7 @@ describe('real PostgreSQL account and session API', () => {
     expect(await context.database.lecturer_access_requests.count({ where: { user_id: id } })).toBe(2);
   }));
   test('refresh rotates, uses trusted origin, and replay commits session revocation', () => isolated(async context => {
-    await verified(context);
+    await registered(context);
     const signedIn = await login(context, true);
     expect(String(signedIn.headers['set-cookie'])).toContain('HttpOnly');
     expect(String(signedIn.headers['set-cookie'])).toContain('Path=/api/v1/auth');
@@ -88,14 +100,14 @@ describe('real PostgreSQL account and session API', () => {
     await context.api.post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookie(rotated)).expect(401);
   }));
   test('concurrent refresh admits one rotation and replay revokes the family', () => isolated(async context => {
-    await verified(context);
+    await registered(context);
     const signedIn = await login(context);
     const responses = await Promise.all([1, 2].map(() => context.api.post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookie(signedIn))));
     expect(responses.map(response => response.status).sort()).toEqual([200, 401]);
     expect(await context.database.user_sessions.count({ where: { revoked_at: null } })).toBe(0);
   }));
   test('current database state overrides JWT role and deactivation rejects old credentials', () => isolated(async context => {
-    const id = await verified(context);
+    const id = await registered(context);
     const signedIn = await login(context);
     await context.database.users.update({ where: { id }, data: { role: 'lecturer' } });
     const me = await context.api.get('/api/v1/auth/me').auth(signedIn.body.access_token, { type: 'bearer' }).expect(200);
@@ -105,11 +117,22 @@ describe('real PostgreSQL account and session API', () => {
     await context.api.post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookie(signedIn)).expect(401);
   }));
   test('reset is single-use, revokes all sessions and preserves identity/role', () => isolated(async context => {
-    const id = await verified(context);
+    const id = await registered(context);
     const signedIn = await login(context);
     await login(context, true);
-    await context.api.post('/api/v1/auth/forgot-password').send({ email: 'student@example.edu' }).expect(200);
-    const token = await mailToken(context.outbox, 'reset_password');
+    const known = await context.api.post('/api/v1/auth/forgot-password').send({ email: 'student@example.edu' }).expect(200);
+    const absent = await context.api.post('/api/v1/auth/forgot-password').send({ email: 'absent@example.edu' }).expect(200);
+    expect(absent.body).toEqual(known.body);
+    const mail = await mailMessage(context.outbox, 'reset_password');
+    expect(mail.recipient).toBe('student@example.edu');
+    expect(Object.keys(mail).sort()).toEqual(['link', 'purpose', 'recipient']);
+    const resetUrl = new URL(mail.link);
+    expect(resetUrl.origin + resetUrl.pathname).toBe('http://127.0.0.1:5173/reset-password');
+    const token = new URLSearchParams(resetUrl.hash.slice(1)).get('token')!;
+    const digest = tokenDigest(token, 'reset_password');
+    await context.database.account_tokens.update({ where: { token_hash: digest }, data: { expires_at: new Date(Date.now() - 1000) } });
+    await context.api.post('/api/v1/auth/reset-password').send({ token, new_password: 'A new disposable password' }).expect(400);
+    await context.database.account_tokens.update({ where: { token_hash: digest }, data: { expires_at: new Date(Date.now() + 60000) } });
     await context.api.post('/api/v1/auth/reset-password').send({ token, new_password: 'A new disposable password' }).expect(200);
     await context.api.post('/api/v1/auth/reset-password').send({ token, new_password: 'Another disposable password' }).expect(400);
     await context.api.get('/api/v1/auth/me').auth(signedIn.body.access_token, { type: 'bearer' }).expect(401);

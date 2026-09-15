@@ -43,7 +43,8 @@ async function fillPassword(label: string, value: string) { await userEvent.type
 test('profile shows safe account state and saves only full name', async () => {
   settings()
   expect(await screen.findByText('student@example.edu')).toBeInTheDocument()
-  expect(screen.getByText('Verified')).toBeInTheDocument()
+  expect(screen.getByText('Active')).toBeInTheDocument()
+  expect(screen.queryByText(/verification/i)).not.toBeInTheDocument()
   const input = screen.getByLabelText('Full name')
   await userEvent.clear(input); await userEvent.type(input, 'Updated Student')
   await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
@@ -81,44 +82,19 @@ test('change password rejects confirmation mismatch locally', async () => {
   expect(vi.mocked(accountApi).mock.calls.some(([method]) => method === 'POST')).toBe(false)
 })
 
-test('Google-only accounts establish password through verified recovery', async () => {
+test('Google-only accounts establish password through password recovery', async () => {
   currentProfile.has_password = false; currentProfile.google_connected = true
   settings('security')
   expect(await screen.findByRole('link', { name: 'password recovery' })).toHaveAttribute('href', '/forgot-password')
   expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
 })
 
-test.each(['forgot', 'resend'] as const)('%s email UX is neutral', async (mode) => {
-  render(<MemoryRouter><AccountRecoveryPage mode={mode} /></MemoryRouter>)
+test('forgot-password email UX is neutral', async () => {
+  render(<MemoryRouter><AccountRecoveryPage mode="forgot" /></MemoryRouter>)
   await fillPassword('Email address', 'unknown@example.edu')
   await userEvent.click(screen.getByRole('button', { name: 'Send email' }))
   expect(await screen.findByRole('status')).toHaveTextContent('If an eligible account exists')
   expect(screen.queryByText(/Account not found/)).not.toBeInTheDocument()
-})
-
-test('verification strips token fragment and succeeds only on explicit confirmation', async () => {
-  window.history.replaceState({}, '', '/verify-email#token=verification-test-token')
-  render(<MemoryRouter><AccountRecoveryPage mode="verify" /></MemoryRouter>)
-  expect(window.location.hash).toBe('')
-  expect(accountApi).not.toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: 'Verify email' }))
-  expect(accountApi).toHaveBeenCalledWith('POST', '/auth/verify-email', { token: 'verification-test-token' })
-  expect(await screen.findByRole('status')).toBeInTheDocument()
-})
-
-test('verification handles invalid token error without exposing token', async () => {
-  window.history.replaceState({}, '', '/verify-email#token=secret-test-token')
-  vi.mocked(accountApi).mockRejectedValueOnce(new Error('invalid'))
-  render(<MemoryRouter><AccountRecoveryPage mode="verify" /></MemoryRouter>)
-  await userEvent.click(screen.getByRole('button', { name: 'Verify email' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('could not be completed')
-  expect(document.body.textContent).not.toContain('secret-test-token')
-})
-
-test('missing verification token directs user to resend', () => {
-  render(<MemoryRouter><AccountRecoveryPage mode="verify" /></MemoryRouter>)
-  expect(screen.getByRole('alert')).toHaveTextContent('missing its token')
-  expect(screen.queryByRole('button', { name: 'Verify email' })).not.toBeInTheDocument()
 })
 
 test('reset password sends token and clears current client authorization', async () => {
@@ -230,8 +206,8 @@ test.each(['approved', 'rejected'])('Admin reviews lecturer request as %s', asyn
 
 test('Admin security details show only safe summary and reset action', async () => {
   render(<AdminSecuritySummary userId={1} readOnly={false} />)
-  expect(await screen.findByText('Verified')).toBeInTheDocument()
-  expect(screen.getByText('Password')).toBeInTheDocument()
+  expect(await screen.findByText('Password')).toBeInTheDocument()
+  expect(screen.queryByText(/verification/i)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Send password reset' }))
   expect(accountApi).toHaveBeenCalledWith('POST', '/admin/users/1/send-password-reset')
   expect(document.body.textContent).not.toContain('hashed_password')
@@ -239,7 +215,7 @@ test('Admin security details show only safe summary and reset action', async () 
 
 test('Admin session revocation requires confirmation', async () => {
   render(<AdminSecuritySummary userId={1} readOnly={false} />)
-  await screen.findByText('Verified')
+  await screen.findByText('Password')
   await userEvent.click(screen.getByRole('button', { name: 'Revoke all sessions' }))
   await userEvent.click(screen.getByRole('button', { name: 'Confirm revocation' }))
   expect(accountApi).toHaveBeenCalledWith('POST', '/admin/users/1/revoke-sessions')
@@ -247,6 +223,6 @@ test('Admin session revocation requires confirmation', async () => {
 
 test('Admin accounts remain read-only in security details', async () => {
   render(<AdminSecuritySummary userId={1} readOnly />)
-  await screen.findByText('Verified')
+  await screen.findByText('Password')
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })

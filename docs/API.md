@@ -74,7 +74,7 @@ Public non-destructive readiness check. It performs `SELECT 1` against PostgreSQ
 
 ### `POST /api/v1/auth/register`
 
-Creates an active, unverified Student and sends verification email when development delivery is enabled. Request fields: `full_name`, `email`, and `password`. Email is normalized to lowercase. Response is the public user summary. Duplicate registration uses a generic conflict message rather than confirming that a specific account exists.
+Creates an active, immediately usable Student. Request fields: `full_name`, `email`, and `password`; extra fields such as `role` are rejected. Email is normalized to lowercase. For schema compatibility the response still includes `email_verified_at`, which is populated at creation, but this field is not an authorization gate. Registration creates no account token and sends no outbox or provider email. Duplicate registration uses a generic conflict message rather than confirming that a specific account exists.
 
 ### `POST /api/v1/auth/login`
 
@@ -84,7 +84,7 @@ OAuth2 form request (`application/x-www-form-urlencoded`):
 username=student%40university.edu&password=secret
 ```
 
-Returns `access_token`, `token_type`, and `expires_in`, creates a persistent session and sets an HttpOnly refresh cookie. The form accepts optional `remember_me` (default false). Missing accounts, inactive accounts, and wrong passwords return `Invalid email or password.`; correct-password unverified accounts receive controlled `403 verification_required`.
+Returns `access_token`, `token_type`, and `expires_in`, creates a persistent session and sets an HttpOnly refresh cookie. The form accepts optional `remember_me` (default false). Missing accounts, inactive accounts, and wrong passwords return `Invalid email or password.` Historical accounts whose retained `email_verified_at` value is null may sign in when their password and active state are valid.
 
 Login and registration use independent process-local sliding-window buckets per direct client address. Defaults are 10 requests per 60 seconds and are configurable through `AUTH_RATE_LIMIT_REQUESTS` and `AUTH_RATE_LIMIT_WINDOW_SECONDS`. `RATE_LIMIT_ENABLED=false` is intended only for controlled local/test situations. The limiter resets on restart and does not claim multi-instance coordination.
 
@@ -654,15 +654,13 @@ Protected requests reload current User role/active state. Course assignments/enr
 
 ## Phase 11 — Identity and security API
 
-All paths below are relative to `/api/v1`. Existing auth methods are consolidated, not replaced by a second authentication system. User summaries add nullable `email_verified_at`. Public registration creates unverified Students and sends verification through EmailProvider; correct-password login returns `403` with `detail: {code: "verification_required", message: "..."}` while unverified. No other login failure confirms account existence. Login form also accepts `remember_me=false|true`, creates a persistent session, returns short-lived access JSON and sets the refresh cookie. Existing stateless JWTs require new sign-in.
+All paths below are relative to `/api/v1`. Existing auth methods are consolidated, not replaced by a second authentication system. User summaries retain nullable `email_verified_at` for database/API compatibility, but it is not an authorization requirement. Public registration creates immediately usable Students, populates the compatibility timestamp, and sends no email. Login accepts historical null-verification accounts subject to the normal password, active-account, rate-limit and session rules. Login form also accepts `remember_me=false|true`, creates a persistent session, returns short-lived access JSON and sets the refresh cookie. Existing stateless JWTs require new sign-in.
 
 ### Public identity operations
 
 | Method/path | Request and behavior |
 | --- | --- |
-| POST /auth/verification/resend | JSON `email`; neutral `message`, even for unknown/ineligible accounts. Replaces outstanding verification token after 60-second account cooldown. |
-| POST /auth/verify-email | JSON `token`; single-use, expiry/purpose/email-bound verification; marks verified only, no role change or automatic login. |
-| POST /auth/forgot-password | JSON `email`; same neutral message whether eligible or absent. Verified active users only, including Google-only users establishing a password. |
+| POST /auth/forgot-password | JSON `email`; same neutral message whether eligible or absent. Active users only, including historical null-verification and Google-only users establishing a password. |
 | POST /auth/reset-password | JSON `token, new_password`; consumes reset, revokes all sessions/account tokens, clears refresh cookie, returns success message. Normal login required. |
 | POST /auth/refresh | Refresh cookie + trusted Origin; rotates cookie and returns access token JSON. Used-secret replay revokes the entire session. Invalid/expired/deactivated returns 401. |
 | POST /auth/logout | Refresh cookie + trusted Origin; idempotent 204, revokes current session and clears cookie even without an unexpired access JWT. |
@@ -670,9 +668,11 @@ All paths below are relative to `/api/v1`. Existing auth methods are consolidate
 | POST /auth/google/start | JSON `purpose: login|link, remember_me?: boolean, current_password?: string`. Trusted Origin; link additionally requires bearer identity and reauthentication. Returns `authorization_url` and encrypted HttpOnly flow cookie; never a client secret. |
 | GET /auth/google/callback | Google `state, code` or error. Verifies single-use state/cookie/nonce/PKCE and provider claims. 303 to fixed `FRONTEND_URL/auth/callback?result=signed_in|connected|failed|existing_account`; login sets refresh cookie. No JWT in redirect. |
 
-Verification defaults to 1440 minutes, reset 30 minutes, OAuth state 10 minutes. Raw recovery/verification tokens are accepted only in POST JSON, not API query parameters. Client mail links use fragments and explicit confirmation; no public outbox endpoint exists. All identity input schemas reject extra fields. Validation errors omit submitted values/context. Malformed input returns 422; unknown/expired/reused one-time links return a generic 400. Forgot/resend have identical response bodies without constant-time guarantees.
+Reset defaults to 30 minutes and OAuth state to 10 minutes. Raw reset tokens are accepted only in POST JSON, not API query parameters. Client reset links use fragments and explicit confirmation; no public outbox endpoint exists. The former `/auth/verification/resend` and `/auth/verify-email` operations are retired and return 404. Existing verification rows may remain as harmless compatibility data until normal retention removes expired security state. All identity input schemas reject extra fields. Validation errors omit submitted values/context. Malformed input returns 422; unknown/expired/reused reset links return a generic 400. Forgot-password responses are neutral without a constant-time guarantee.
 
-Account limiter: `ACCOUNT_RATE_LIMIT_REQUESTS=10`, `ACCOUNT_RATE_LIMIT_WINDOW_SECONDS=300` per direct client/path; it protects resend, verification, recovery/reset, refresh, Google start/callback and sensitive account actions. Existing login/registration buckets remain independent. DB mail cooldown complements, not replaces, the process-local limiter. Restart clears in-memory buckets; multiple processes are not coordinated.
+Password-reset mail uses one server-side transport selected by `EMAIL_BACKEND`: `development` preserves private local JSON messages, `resend` uses the official Resend SDK, and `disabled` prevents reset issuance. Registration is independent of this setting. Resend provider responses, credentials and token-bearing links are never returned by these APIs or written to delivery logs. All generated reset links use the configured `FRONTEND_URL`; local development standardizes on `http://127.0.0.1:5173`.
+
+Account limiter: `ACCOUNT_RATE_LIMIT_REQUESTS=10`, `ACCOUNT_RATE_LIMIT_WINDOW_SECONDS=300` per direct client/path; it protects recovery/reset, refresh, Google start/callback and sensitive account actions. Existing login/registration buckets remain independent. DB reset-mail cooldown complements, not replaces, the process-local limiter. Restart clears in-memory buckets; multiple processes are not coordinated.
 
 ### Authenticated account operations
 
@@ -712,4 +712,4 @@ Host-only `eduvault_refresh`: HttpOnly, SameSite=Lax, path `/api/v1/auth`, Secur
 
 All auth/account and credential-bearing responses are no-store. Refresh is a POST and never requires a JWT in a URL. The frontend stores access only in memory, retries once, serializes rotations per tab and uses Web Locks where available, signals logout via a non-secret storage event, and rechecks authority on focus. Revoked/deactivated responses clear stale frontend state. Previously authorized in-flight operations are not retroactively interrupted.
 
-Account notifications use the Phase 10 table, generic safe text and self-scoped targets. Email verification, password changes/resets, session revocations and Google link changes target Security; lecturer outcomes target the applicant's lecturer tab, new requests target the Admin review page only for a current Admin. No token is included in any payload or notification URL. Exceptions log type/stack locations without credential-bearing messages; OAuth callback query strings are stripped before application-server access logging.
+Account notifications use the Phase 10 table, generic safe text and self-scoped targets. Password changes/resets, session revocations and Google link changes target Security; lecturer outcomes target the applicant's lecturer tab, new requests target the Admin review page only for a current Admin. No token is included in any payload or notification URL. Exceptions log type/stack locations without credential-bearing messages; OAuth callback query strings are stripped before application-server access logging.
