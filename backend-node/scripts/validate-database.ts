@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { referenceEnvironment, withDisposable } from './lib/disposable';
+import { validationEnvironment, withDisposable } from './lib/disposable';
 import { assertSchemaEqual, schemaSnapshot, SchemaSnapshot } from './lib/schema';
 
 async function main() {
-  const environment = referenceEnvironment();
-  const expected = JSON.parse(readFileSync('test/reference/schema-0009.json', 'utf8')) as SchemaSnapshot;
+  const environment = validationEnvironment();
+  const expected = JSON.parse(readFileSync('test/fixtures/schema-0009.json', 'utf8')) as SchemaSnapshot;
   await withDisposable(environment.DATABASE_URL!, 'fresh', async databaseUrl => {
     const deployed = spawnSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], {
       env: { ...environment, DATABASE_URL: databaseUrl }, windowsHide: true, encoding: 'utf8',

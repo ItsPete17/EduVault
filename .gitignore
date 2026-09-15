@@ -3,24 +3,17 @@
 .env.local
 !.env.example
 frontend/.env
-backend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Retired local FastAPI private state. Tracked Python source is removed in
+# Phase 14, but ignored local remnants remain untouched for manual cleanup.
+backend/
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
-
-# Python
-backend/.venv/
-backend/__pycache__/
-backend/.pytest_cache/
-backend/.mypy_cache/
-backend/.ruff_cache/
-*.py[cod]
-
-# Local uploads (retain the directory marker)
-backend/storage/*
-!backend/storage/.gitkeep
 
 # IDE and operating system
 .vscode/
@@ -29,17 +22,15 @@ backend/storage/*
 Thumbs.db
 
 # Logs and coverage
-backend/private-mail/
 *.log
-.coverage
-htmlcov/
 
 # Active Node backend: private runtime data and generated outputs
 backend-node/node_modules/
 backend-node/dist/
 backend-node/coverage/
 backend-node/src/generated/
-backend-node/storage/
+backend-node/storage/*
+!backend-node/storage/.gitkeep
 backend-node/private-mail/
 backend-node/.test-artifacts/
 backend-node/.env.*
@@ -47,3 +38,9 @@ backend-node/.env.*
 
 backups/
 *.dump
+*.backup
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret

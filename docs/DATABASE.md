@@ -6,7 +6,7 @@ The active Node backend uses Prisma 7 with PostgreSQL. `backend-node/prisma/sche
 
 The immutable SQL baseline `20260913000000_phase12_baseline` was captured from the real Alembic 0009 schema. SQL, rather than an ORM approximation, preserves enum values, defaults, sequences, FK actions, check constraints, partial uniqueness and generated tsvector/GIN search. In particular, a user has many lifetime Lecturer requests; only pending requests have a partial unique index. Prisma's inverse relation must remain an array.
 
-Fresh databases use `npm run db:deploy` entirely from Node tooling. Populated 0009 databases use [manual adoption](PHASE13_DATABASE_ADOPTION.md), never replayed CREATE TABLE statements. Dry-run checks drift; acknowledged apply records the baseline and verifies all-row hashes, sequence state and physical object identities without rewriting application data. No normal database was adopted during development. Future schema changes belong to reviewed Prisma migrations; retained Alembic files are reference only.
+Fresh databases use `npm run db:deploy` entirely from Node tooling. Populated 0009 databases use [manual adoption](PHASE13_DATABASE_ADOPTION.md), never replayed CREATE TABLE statements. Dry-run checks drift; acknowledged apply records the baseline and verifies all-row hashes, sequence state and physical object identities without rewriting application data. Future schema changes belong to reviewed Prisma migrations; the retained `alembic_version` row is compatibility metadata, not an active migration dependency.
 
 Application connections explicitly use UTC session time; `APP_TIMEZONE` controls institutional schedules separately. PostgreSQL retains existing timestamp precision/data. JavaScript JSON timestamp serialization uses milliseconds; adoption never truncates stored historical values. See [verification evidence](PHASE13_REPORT.md).
 
@@ -236,15 +236,9 @@ Analytics continues to use SQL `COUNT`, filtered aggregates, `GROUP BY`, and lim
 - Deleting an approving administrator keeps the resource and sets `approved_by` to null.
 - Resource status and role values are PostgreSQL enums for a small, stable domain vocabulary.
 
-## Migration workflow
+## Historical Phase 10 migration record
 
-The current schema head is `20260912_0008` (see Phase 11 below). Revision `20260819_0004` creates `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` adds the three reviewed performance indexes above. Revision `20260911_0006_download_snapshots.py` adds nullable snapshots without backfilling. Revisions `0001`–`0006` remain untouched by Phase 10. A downgrade to `0005` drops snapshot columns and their values, but preserves event rows; upgrading again leaves those historical values unknown. Back up before any downgrade. From `backend`:
-
-```powershell
-python -m alembic upgrade head
-python -m alembic current
-python -m alembic check
-```
+The historical schema head at this point was `20260912_0008` (see Phase 11 below). Revision `20260819_0004` created `saved_resources` plus `resource_view_history`; revision `20260819_0005_hardening_indexes.py` added the reviewed performance indexes above. Revision `20260911_0006_download_snapshots.py` added nullable snapshots without backfilling. These are historical facts only. The final repository uses the frozen Prisma SQL baseline and future reviewed Prisma migrations; normal setup must not run the old commands.
 
 PostgreSQL is the required database. SQLite is not used as a silent development substitute.
 
@@ -307,4 +301,4 @@ Existing stateless JWTs have no session ID and are rejected after upgrade. Deact
 
 The disposable validator compares all 20 pre-Phase-11 tables/columns across upgrade and safe downgrade/re-upgrade (including composite-key association tables), verifies existing users are verified and roles retained, and checks schema drift. Downgrade refuses if any unverified/Google-only account or session row exists. A permitted downgrade loses Phase 11 identity/request/token records: use only a reviewed backup/recovery plan, never silently discard live security state.
 
-Expiration is enforced on every use. Optional `python -m app.scripts.purge_identity_tokens` reports eligible counts; `--apply` removes only security rows expired for at least seven days and cascaded refresh digests. It never deletes active sessions, users, identity links, lecturer requests, notifications, resources or history. Development mail is private filesystem output, not a database table or public resource; raw links must never enter PostgreSQL, ordinary logs, or Git.
+Expiration is enforced on every use. Optional `npm run cli -- purge-identity` reports eligible counts; add `--apply` to remove only security rows expired for at least seven days and cascaded refresh digests. It never deletes active sessions, users, identity links, lecturer requests, notifications, resources or history. Development mail is private filesystem output, not a database table or public resource; raw links must never enter PostgreSQL, ordinary logs, or Git.

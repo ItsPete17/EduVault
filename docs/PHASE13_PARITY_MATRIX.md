@@ -1,6 +1,6 @@
 # Phase 13 migration parity gates
 
-The Node implementation has passed the automated migration/release gates. Active source is `backend-node/`; unchanged FastAPI is frozen reference. Normal-database adoption and the actual service switch remain manual; browser/live-provider acceptance is unverified. See [final evidence and limitations](PHASE13_REPORT.md).
+The Node implementation passed the Phase 13 migration/release gates. Active source is `backend-node/`. This matrix is retained as historical migration evidence; Phase 14 retired the tracked reference implementation and comparison runner. Browser/live-provider acceptance remains unverified. See [final evidence and limitations](PHASE13_REPORT.md).
 
 Reference baseline (2026-09-13): 636 backend tests passed (114.33 seconds), 105 frontend tests, lint/build, disposable migration guards, seed idempotency, startup, health/readiness. 30 application tables, 96 API paths. Test counts alone do not establish parity.
 
@@ -28,7 +28,7 @@ All domain families above, disposable schema/data adoption, controller inventory
 
 ## Baseline provenance and representation
 
-`backend-node/scripts/capture-reference.ts` reconstructs unchanged Alembic 0001–0009 only in a newly owned disposable database, introspects Prisma, and captures pg_dump plus pg_catalog metadata. This migration-development helper uses the reference Python installation; the Nest runtime and fresh Prisma deployment do not.
+During Phase 13, a now-retired capture helper reconstructed unchanged migrations in an owned disposable database and captured the SQL/catalog evidence used to freeze the Prisma baseline. Phase 14 retains the resulting baseline/schema fixture but removes the Python capture and HTTP-differential tooling from the final project.
 
 The frozen SQL retains check constraints, partial unique index, generated tsvector and GIN index. It changes only the public-schema creation to IF NOT EXISTS, removes psql-only restrict commands, and restores search_path after the dump for Prisma's ledger. The comparator excludes only `_prisma_migrations` metadata. PostgreSQL 18 represents string-array casts differently after dump/restore; a narrowly matched varchar-string-array-to-text-array equivalence is canonicalized, with all actual values, predicates and constraints still compared. Raw snapshots remain available for review.
 

@@ -59,7 +59,7 @@ export async function adoptExisting(url: string, options: { apply?: boolean; ack
   const parsed = new URL(url), root = options.root ?? resolve('.');
   if (!['postgresql:','postgres:'].includes(parsed.protocol)) throw new Error('Adoption refused: PostgreSQL URL required');
   if (options.apply && (!options.acknowledgeBackup || options.expectedDatabase !== decodeURIComponent(parsed.pathname.slice(1)))) throw new Error('Adoption refused: explicit database name and backup acknowledgement required');
-  const expected = JSON.parse(readFileSync(resolve(root,'test/reference/schema-0009.json'),'utf8')) as SchemaSnapshot;
+  const expected = JSON.parse(readFileSync(resolve(root,'test/fixtures/schema-0009.json'),'utf8')) as SchemaSnapshot;
   const checksum = createHash('sha256').update(readFileSync(resolve(root,'prisma/migrations',baselineName,'migration.sql'))).digest('hex');
   assertSchemaEqual(expected,await schemaSnapshot(url));
   const client = new Client({ connectionString: url }); await client.connect();

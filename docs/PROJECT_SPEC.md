@@ -2,7 +2,7 @@
 
 ## Current implementation — Phase 13
 
-Phase 13 migrates the complete retained product to Node.js/TypeScript/NestJS and Prisma, without adding LMS scope or changing the React client. Active backend source is `backend-node/`; `backend/` remains frozen FastAPI reference. Existing PostgreSQL 0009 data is adopted manually after backup and stopped writers; fresh installation uses Prisma alone. See [Phase 13 report](PHASE13_REPORT.md) for evidence and unverified manual acceptance.
+The final architecture is React/TypeScript/Vite → versioned NestJS/TypeScript REST API → Prisma/PostgreSQL and private Node-owned storage. `backend-node/` is the only backend source and runtime; Python and FastAPI are not development or release dependencies. Phase 13 records how the historical 0009 database was migrated and remains the backup-first reference for any not-yet-adopted installation. See [Phase 14 report](PHASE14_REPORT.md) for final cleanup evidence and remaining manual acceptance.
 
 ## Retained learning extension — Phase 12
 

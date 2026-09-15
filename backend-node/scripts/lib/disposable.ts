@@ -6,12 +6,11 @@ import { Client } from 'pg';
 
 // Migration-validation tooling only. Never import this module from src/.
 // The normal database is used only to locate the PostgreSQL maintenance server.
-export function referenceEnvironment(): Record<string, string> {
-  // Explicit test settings make normal Node validation self-contained. Retain
-  // the old configuration fallback only for migration-development convenience;
-  // never require the Python tree when a Node environment is configured.
+export function validationEnvironment(): Record<string, string> {
+  // Validation reads only the active Node environment. TEST_DATABASE_URL may
+  // locate the PostgreSQL server, but tools create their own disposable database.
   const configuredUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
-  const source = existsSync(resolve('.env')) ? resolve('.env') : resolve('../backend/.env');
+  const source = resolve('.env');
   const local = configuredUrl ? {} : existsSync(source) ? parse(readFileSync(source)) : {};
   const databaseUrl = configuredUrl ?? local.TEST_DATABASE_URL ?? local.DATABASE_URL;
   const environment: NodeJS.ProcessEnv = { ...local, ...process.env, ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}) };

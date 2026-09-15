@@ -12,9 +12,9 @@ PostgreSQL retains a hidden `pg_attribute` row (`attisdropped=true`) when a hist
 
 ## Operator steps, after all parity gates pass
 
-1. Stop FastAPI, Node candidates, scheduled jobs and other writers. Keep them stopped through verification. Database locks are an additional guard, not a replacement for an offline migration window.
+1. Stop every application process, scheduled job and other database writer. Keep them stopped through verification. Database locks are an additional guard, not a replacement for an offline migration window.
 2. Make and verify a PostgreSQL backup and a separate backup of private attachments. For example, use `pg_dump --format=custom --file=eduvault-before-phase13.dump --dbname=eduvault` with credentials supplied through the normal PostgreSQL password mechanism, not a secret-bearing command URL. Test restoration in a separate database. This project has **not** created a backup of the user's normal database.
-3. Configure the Node `.env` with the same database, **same existing `SECRET_KEY`**, same absolute private storage/outbox paths, explicit institutional timezone and exact trusted origins. Only remove `+psycopg` from the PostgreSQL URL scheme. Do not change stored object keys or reset passwords/sessions. Relative paths from `backend/` and `backend-node/` point to different directories.
+3. Configure `backend-node/.env` with the same database, **same existing `SECRET_KEY`**, copied-and-verified private storage, explicit institutional timezone and exact trusted origins. Convert any historical driver-qualified URL to the normal Node `postgresql://` form. Do not change stored object keys or reset passwords/sessions.
 4. Run the following from `backend-node`, replacing the expected database name with the actual database name. The first command is read-only:
 
    ```text
@@ -24,7 +24,7 @@ PostgreSQL retains a hidden `pg_attribute` row (`attisdropped=true`) when a hist
    ```
 
 5. Confirm `adopted` (or `already_adopted` on a verified repeat), unchanged schema/data/physical-object flags and valid migration status. If a command reports failure, keep writers stopped and inspect before retrying. Prisma ledger resolution commits on its own connection; a later verification failure does not automatically erase its ledger entry. Do not reset the database or manually delete migration records to silence an error.
-6. Run the documented Node startup and acceptance checks before directing users to it. Retain the reference application and backups until acceptance is complete. Do not run new Alembic migrations after the approved ownership transition; future schema changes belong to Prisma.
+6. Run the documented Node startup and acceptance checks before directing users to it. Retain verified database/storage backups until acceptance is complete. Do not run historical migrations after the approved ownership transition; future schema changes belong to Prisma.
 
 ## Fresh installation
 
@@ -32,6 +32,6 @@ For a genuinely empty database, `npm run db:deploy` executes the full baseline. 
 
 ## Verified test boundary
 
-`backend-node/test/adoption.integration.spec.ts` creates only invocation-owned PostgreSQL databases. Its full fixture runs unchanged Alembic 0001–0009 and inserts synthetic records in all thirty application tables plus historical version metadata. It covers active/inactive/historically-unverified users, durable enrollment/instructor removals, every resource review state, immutable review/download snapshots (including unknown legacy snapshots), teaching, sessions/token digests, knowledge/generated search, video progress and answer snapshots. It verifies unchanged fingerprints and physical objects, compatible idempotent adoption, Node authentication/refresh/download/assistant operations using historical credentials, immediate login for a legacy null-verification account, and harmless retention of an obsolete verification-token row while the retired endpoint returns 404.
+`backend-node/test/adoption.integration.spec.ts` creates only invocation-owned PostgreSQL databases. Its Node/PostgreSQL fixture loads the frozen 0009 baseline and synthetic records in all thirty application tables plus historical version metadata. It covers active/inactive/historically-unverified users, durable enrollment/instructor removals, every resource review state, immutable review/download snapshots (including unknown legacy snapshots), teaching, sessions/token digests, knowledge/generated search, video progress and answer snapshots. It verifies unchanged fingerprints and physical objects, compatible idempotent adoption, NestJS authentication/refresh/download/assistant operations, immediate login for a legacy null-verification account, and harmless retention of an obsolete verification-token row. It does not launch Python or Alembic.
 
 A dedicated regression follows the real historical sequence: migrate through 0002, add a temporary fifth `download_history` column, migrate later live columns, then drop the temporary column normally. PostgreSQL consequently retains an actual dropped `attnum=5` tombstone while `resource_file_id` starts at physical 6. Dry-run, apply and repeat adoption accept the logically identical schema and preserve rows, sequence state, table/index OIDs/relfilenodes and the tombstone itself. Negative cases still reject a missing or extra live column, material live-order swap, type/nullability/default change, removed FK and removed index. These tests never connect to or adopt the normal database.

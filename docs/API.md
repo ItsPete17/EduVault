@@ -549,12 +549,12 @@ Administrator only. Returns global resource/engagement aggregates, account count
 
 ## Development commands
 
-From `backend` with the virtual environment active:
+From `backend-node` after building/configuring the NestJS backend:
 
 ```powershell
-python -m app.scripts.seed_catalog
-python -m app.scripts.create_admin --full-name "EduVault Administrator" --email "admin@university.edu"
-python -m app.scripts.create_lecturer --full-name "Taylor Lecturer" --email "lecturer@university.edu"
+npm run cli -- seed-catalog
+npm run cli -- create-admin --full-name "EduVault Administrator" --email "admin@university.edu"
+npm run cli -- create-lecturer --full-name "Taylor Lecturer" --email "lecturer@university.edu"
 ```
 
 The development-only approval helper described in the README is environment-guarded, requires an administrator, and delegates to the same atomic review service. The UI and HTTP review route are the standard workflow.

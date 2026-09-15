@@ -8,13 +8,13 @@ import { spawnSync } from 'node:child_process';
 import request from 'supertest';
 import { Database } from '../../src/database/database.module';
 import { createApplication } from '../../src/main';
-import { referenceEnvironment, withDisposable } from '../../scripts/lib/disposable';
+import { validationEnvironment, withDisposable } from '../../scripts/lib/disposable';
 
 export const origin = 'http://127.0.0.1:5173';
 export const passphrase = 'Phase13 disposable account password';
 export type Context = { api: ReturnType<typeof request>; database: Database; outbox: string; app: Awaited<ReturnType<typeof createApplication>> };
 export async function isolated(run: (context: Context) => Promise<void>, overrides: NodeJS.ProcessEnv = {}): Promise<void> {
-  const environment = referenceEnvironment();
+  const environment = validationEnvironment();
   await withDisposable(environment.DATABASE_URL!, 'accounts', async databaseUrl => {
     const privateRoot = await mkdtemp(join(tmpdir(), 'eduvault-phase13-accounts-'));
     const saved = { ...process.env };

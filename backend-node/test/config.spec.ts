@@ -1,21 +1,21 @@
 import { parseSettings } from '../src/config/settings';
 import { canonicalDefinition } from '../scripts/lib/schema';
-import { referenceEnvironment } from '../scripts/lib/disposable';
+import { validationEnvironment } from '../scripts/lib/disposable';
 import fs = require('node:fs');
 
 describe('runtime configuration', () => {
-  test('disposable validation honors a private-file test URL and explicit process overrides', () => {
+  test('Node-only disposable validation honors a private-file test URL and explicit process overrides', () => {
     const saved = process.env;
     process.env = { ...saved,APP_ENV: 'test' };
     delete process.env.DATABASE_URL; delete process.env.TEST_DATABASE_URL;
     const exists = jest.spyOn(fs,'existsSync').mockReturnValue(true);
     const read = jest.spyOn(fs,'readFileSync').mockReturnValue('DATABASE_URL=postgresql://localhost/normal\nTEST_DATABASE_URL=postgresql://localhost/dedicated');
     try {
-      expect(referenceEnvironment().DATABASE_URL).toBe('postgresql://localhost/dedicated');
+      expect(validationEnvironment().DATABASE_URL).toBe('postgresql://localhost/dedicated');
       process.env.DATABASE_URL = 'postgresql://localhost/explicit';
-      expect(referenceEnvironment().DATABASE_URL).toBe('postgresql://localhost/explicit');
+      expect(validationEnvironment().DATABASE_URL).toBe('postgresql://localhost/explicit');
       process.env.TEST_DATABASE_URL = 'postgresql://localhost/test-override';
-      expect(referenceEnvironment().DATABASE_URL).toBe('postgresql://localhost/test-override');
+      expect(validationEnvironment().DATABASE_URL).toBe('postgresql://localhost/test-override');
       expect(read).toHaveBeenCalledTimes(1);
     } finally { read.mockRestore(); exists.mockRestore(); process.env = saved; }
   });

@@ -162,11 +162,11 @@ Run the Phase 1–11 manual acceptance checklist on real browsers/devices, test 
 - [x] Controller-generated OpenAPI, strict response contracts, differential HTTP/binary and continuous learning lifecycle tests
 - [x] Node-only build/CLI/default tests, development supervision, release validation and timing tools
 - [x] Post-repair combined migration suite: 119 tests across 24 suites; frontend 105 tests, lint and build
-- [x] Active source/setup documentation and frozen FastAPI reference, without moving private environments or data
+- [x] Active source/setup documentation and frozen historical comparison evidence
 - [ ] Operator backup/restore drill, normal-database adoption and service switch
 - [ ] Manual browser/device and live configured Google/provider acceptance
 
-See [Phase 13 report](PHASE13_REPORT.md). No deployment or Git history operation is part of the migration. FastAPI source is retained for reference/recovery, not required by the active runtime.
+See [Phase 13 report](PHASE13_REPORT.md). No deployment or Git history operation was part of the migration. Phase 14 later retired the legacy implementation after Node-only validation; the migration facts remain documented.
 
 ## Post-Phase 13 — Transactional email
 
@@ -185,6 +185,16 @@ See [Phase 13 report](PHASE13_REPORT.md). No deployment or Git history operation
 - [x] Retire verification/resend API endpoints and frontend routes; registration creates no token, outbox file or Resend request
 - [x] Preserve neutral, expiring, one-use password reset and revoke every session after a successful reset
 
-## Recommended Phase 14 — Deployment readiness (not implemented)
+## Phase 14 — Final cleanup and release preparation
 
-Finish manual Phase 1–12 acceptance and the live-domain Resend check first. Separately authorize same-site HTTPS/proxy configuration and secret/log redaction, private cloud storage with range-efficient adapter methods, backup/restore drills, delivery/bounce monitoring, worker hardening and cost controls. Reassess process-local rate limits before multiple instances. No deployment, paid provisioning or broader LMS functionality is implicitly authorized.
+- [x] Make `backend-node/` the sole tracked backend implementation
+- [x] Copy all local uploads into `backend-node/storage/` and verify count, byte size and SHA-256 equality
+- [x] Point the active Node environment and examples at Node-owned private storage
+- [x] Retire Python-dependent differential/reference tooling while preserving Phase 13 results in documentation
+- [x] Keep the populated-database adoption regression as a Node/PostgreSQL-only explicit suite
+- [x] Standardize Vite, frontend links and CORS examples on `127.0.0.1`
+- [x] Provide fresh-clone Node/PostgreSQL/Prisma setup and hidden-password Admin bootstrap instructions
+- [x] Harden ignore rules for private storage, outbox, backups, secrets, logs and generated artifacts
+- [ ] Manual browser/device/codec testing and live Resend/Google-provider acceptance
+
+See [Phase 14 report](PHASE14_REPORT.md). Cloud deployment, object storage, distributed infrastructure and optional external AI generation remain explicitly deferred.

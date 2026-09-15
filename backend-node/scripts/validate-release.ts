@@ -36,7 +36,7 @@ async function main() {
   runNode('compiled Nest build',[npm,'run','build'],testing);
   runNode('Prisma schema validation',['node_modules/prisma/build/index.js','validate'],testing);
   runNode('Node-only regression suite',[npm,'test','--','--silent'],testing,undefined,true);
-  const expected = JSON.parse(await readFile('test/reference/schema-0009.json','utf8')) as SchemaSnapshot;
+  const expected = JSON.parse(await readFile('test/fixtures/schema-0009.json','utf8')) as SchemaSnapshot;
   const saved = { ...process.env };
   await withDisposable(database,'release',async url => {
     const root = await mkdtemp(join(tmpdir(),'eduvault-phase13-release-'));

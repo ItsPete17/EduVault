@@ -1,5 +1,30 @@
 # EduVault Final Manual Test Checklist
 
+## Phase 14 automated release results (2026-09-15)
+
+The final Node-only release path passed all automated checks:
+
+- [x] Backend and frontend clean installs completed from lockfiles.
+- [x] Prisma client generation, schema validation, migration status, and fresh
+  catalog validation passed.
+- [x] Backend typecheck, lint, build, and all 117 tests in 22 suites passed.
+- [x] Frontend lint, production build, and all 101 tests in 9 files passed.
+- [x] Existing-database adoption passed all 3 tests without Python.
+- [x] Complete release validation passed against its owned disposable PostgreSQL
+  database and cleaned it afterward.
+- [x] Backend and frontend `npm audit` reported 0 vulnerabilities.
+- [x] Migrated private storage matched by file count, byte count, SHA-256, database
+  record count, and recorded file sizes.
+- [x] Tracked-secret and ignored-runtime-data checks passed.
+- [ ] Complete a real-browser login/refresh/logout smoke test.
+- [ ] Preview/download a migrated PDF and play/seek a migrated MP4.
+- [ ] Complete real Google OIDC and verified-domain Resend tests when credentials
+  are available.
+- [ ] Validate production TLS, proxy, cookie, CORS, storage permissions, backup,
+  restore, and monitoring in the deployment environment.
+
+See `docs/PHASE14_REPORT.md` for the full evidence and release boundary.
+
 ## Phase 12 — Automated verification (2026-09-13)
 
 - **636 backend tests passed:** 470 isolated + 166 PostgreSQL. All 535 Phase 1–11 regressions retained, plus 101 Phase 12 cases (56 isolated + 45 PostgreSQL). Full disposable release validator exited 0; final pytest run 86.37 seconds.
@@ -44,8 +69,8 @@ Use this checklist against a dedicated development or release-candidate environm
 ## 1. Fresh setup
 
 - [ ] **SET-01 — Install from a clean checkout**
-  - **Precondition:** Supported Node.js, Python, npm, and PostgreSQL are installed; no application `.env` files exist.
-  - **Steps:** Create the Python environment; install backend requirements and frontend packages; copy both app-specific `.env.example` files; enter non-secret development values.
+  - **Precondition:** Supported Node.js 24, npm, and PostgreSQL are installed; no application `.env` files exist.
+  - **Steps:** Run `npm ci` in `backend-node` and `frontend`; copy both app-specific `.env.example` files; enter non-secret development values. Do not install Python or FastAPI.
   - **Expected:** Installation completes without replacing the required stack or creating users/resources automatically.
   - **Notes:**
 - [ ] **SET-02 — Validate configuration failures**
@@ -58,8 +83,8 @@ Use this checklist against a dedicated development or release-candidate environm
 
 - [ ] **DB-01 — Migrate an empty database**
   - **Precondition:** Empty dedicated PostgreSQL database.
-  - **Steps:** Point `DATABASE_URL` to it; run `python -m alembic upgrade head`, `python -m alembic current`, and `python -m alembic check`.
-  - **Expected:** Revisions `0001` through `0007` apply; current revision is `20260912_0007`; no schema drift is reported.
+  - **Steps:** Point `DATABASE_URL` to it; from `backend-node` run `npm run db:deploy`, `npm run db:status`, and `npm run db:validate`.
+  - **Expected:** The frozen baseline deploys, Prisma reports current status, and the complete PostgreSQL catalog matches without drift.
   - **Notes:**
 - [ ] **DB-02 — Verify migration round trip**
   - **Precondition:** Disposable migrated database with no required data.
@@ -372,8 +397,8 @@ Use this checklist against a dedicated development or release-candidate environm
 
 - [ ] **BUILD-01 — Backend release validation**
   - **Precondition:** Dependencies installed and dedicated PostgreSQL test URL configured.
-  - **Steps:** Run normal/full PostgreSQL pytest, compileall, pip check, Alembic upgrade/check/round-trip, startup, OpenAPI, health, readiness, and lifecycle smoke.
-  - **Expected:** All checks pass without using the development database destructively.
+  - **Steps:** Run Prisma generation, TypeScript checks, strict lint, production build, `npm test`, `npm run test:adoption`, schema/status checks, `npm audit`, and `npm run validate:release` from `backend-node`.
+  - **Expected:** All checks pass using only Node/PostgreSQL and without changing the configured development database.
   - **Notes:**
 - [ ] **BUILD-02 — Frontend release validation**
   - **Precondition:** Frontend dependencies installed.
@@ -577,7 +602,7 @@ Automated test results are recorded separately; every item below intentionally r
 - [x] Frontend: 105 tests / nine files, lint, test types and production build; unchanged source and retained lazy routes.
 - [x] Exact authenticated PDF/MP4 bytes and range 200/206/416; no implicit download/view events, safe snapshots/current-access filtering.
 - [x] Continuous class learning/removal/re-enrollment lifecycle, SQL-authorized assistant/provider boundary and current-cohort analytics.
-- [x] Technical migration/report/adoption docs, frozen FastAPI source/reference guide, private data and generated-output ignore rules.
+- [x] Technical migration/report/adoption docs, retained historical evidence, private data and generated-output ignore rules.
 - [x] Read-only Git checks; no staging, commit, push or history changes.
 
 These automated results do not check the manual items below. See [Phase 13 report](PHASE13_REPORT.md) for precise counts, differences and limitations.

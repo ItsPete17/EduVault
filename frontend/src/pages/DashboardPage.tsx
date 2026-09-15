@@ -65,7 +65,7 @@ function IntegrationCard() {
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className={cn('grid size-10 place-items-center rounded-lg', connected ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground')}><CheckCircle2 className="size-5" aria-hidden="true" /></span>
-          <div><h2 className="text-sm font-semibold text-card-foreground">Catalog connection</h2><p className="mt-0.5 text-xs text-muted-foreground">{health.status === 'loading' ? 'Checking backend connection…' : connected ? `${health.data.service} is serving live engagement data.` : 'Start FastAPI to connect the PostgreSQL catalog.'}</p></div>
+          <div><h2 className="text-sm font-semibold text-card-foreground">Catalog connection</h2><p className="mt-0.5 text-xs text-muted-foreground">{health.status === 'loading' ? 'Checking backend connection…' : connected ? `${health.data.service} is serving live engagement data.` : 'Start the NestJS backend to connect the PostgreSQL catalog.'}</p></div>
         </div>
         <Badge tone={connected ? 'success' : 'neutral'}>{health.status === 'loading' ? 'Checking' : connected ? 'Connected' : 'Offline'}</Badge>
       </div>

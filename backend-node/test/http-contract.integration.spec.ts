@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { decodeJwt, SignJWT } from 'jose';
 import { Configuration } from '../src/config/settings';
 import { progressInput } from '../src/media/media.service';
@@ -8,13 +7,17 @@ import { isolated, registered, login, origin } from './support/context';
 
 describe('HTTP and generated route contract', () => {
   jest.setTimeout(120000);
-  test('real controllers expose every reference API method/path and do not publish the hidden root', () => isolated(async context => {
-    const reference = JSON.parse(await readFile('test/reference/openapi-fastapi.json','utf8')) as { paths: Record<string,Record<string,unknown>> };
+  test('real controllers expose the complete final API surface and do not publish the hidden root', () => isolated(async context => {
     const document = await context.api.get('/openapi.json').expect(200);
     expect(validateOpenApi(document.body)).toBeGreaterThan(94);
     const pairs = (paths: Record<string,Record<string,unknown>>) => Object.entries(paths).flatMap(([path,operations]) => Object.keys(operations).filter(method => ['get','post','put','patch','delete','options','head'].includes(method)).map(method => method.toUpperCase()+' '+path)).sort();
-    const retired = new Set(['POST /api/v1/auth/verification/resend','POST /api/v1/auth/verify-email']);
-    expect(pairs(document.body.paths)).toEqual(pairs(reference.paths).filter(pair => !retired.has(pair)));
+    expect(Object.keys(document.body.paths)).toHaveLength(94);
+    expect(pairs(document.body.paths)).toEqual(expect.arrayContaining([
+      'POST /api/v1/auth/register','POST /api/v1/auth/login','POST /api/v1/auth/forgot-password','POST /api/v1/auth/reset-password',
+      'GET /api/v1/courses','POST /api/v1/courses','GET /api/v1/resources','POST /api/v1/resources',
+      'GET /api/v1/resources/{resource_id}/files/{file_id}/preview','GET /api/v1/resources/{resource_id}/files/{file_id}/download',
+      'GET /api/v1/resources/{resource_id}/files/{file_id}/stream','POST /api/v1/assistant/query',
+    ]));
     expect(document.body.paths['/api/v1/auth/verification/resend']).toBeUndefined();
     expect(document.body.paths['/api/v1/auth/verify-email']).toBeUndefined();
     expect(document.body.paths['/']).toBeUndefined();

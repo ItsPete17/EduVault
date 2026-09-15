@@ -70,7 +70,7 @@ function ApiStatus() {
         {health.status === 'loading' ? 'Checking API' : connected ? 'API connected' : 'API offline'}
       </div>
       <p className="mt-1.5 text-[11px] leading-4 text-sidebar-muted">
-        {connected ? 'Frontend and backend are communicating.' : 'Start FastAPI to enable live data.'}
+        {connected ? 'Frontend and backend are communicating.' : 'Start the NestJS backend to enable live data.'}
       </p>
     </div>
   )
