@@ -161,7 +161,7 @@ Run the Phase 1–11 manual acceptance checklist on real browsers/devices, test 
 - [x] Node-native MP4 ranges, bounded extraction, PostgreSQL retrieval and deterministic/optional grounded assistant
 - [x] Controller-generated OpenAPI, strict response contracts, differential HTTP/binary and continuous learning lifecycle tests
 - [x] Node-only build/CLI/default tests, development supervision, release validation and timing tools
-- [x] Combined migration suite: 117 tests across 24 suites; frontend 105 tests, lint and build
+- [x] Post-repair combined migration suite: 119 tests across 24 suites; frontend 105 tests, lint and build
 - [x] Active source/setup documentation and frozen FastAPI reference, without moving private environments or data
 - [ ] Operator backup/restore drill, normal-database adoption and service switch
 - [ ] Manual browser/device and live configured Google/provider acceptance

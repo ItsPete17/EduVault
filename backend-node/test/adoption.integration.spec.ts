@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import request from 'supertest';
 import { referenceEnvironment, withDisposable } from '../scripts/lib/disposable';
 import { adoptExisting, dataFingerprint, baselineName } from '../scripts/lib/adoption';
+import { assertSchemaEqual, schemaSnapshot, SchemaSnapshot } from '../scripts/lib/schema';
 import { Database } from '../src/database/database.module';
 import { createApplication } from '../src/main';
 import { tokenDigest } from '../src/auth/security';
@@ -93,5 +94,95 @@ test('adopts a populated real Alembic 0009 database without rebuilding, rewritin
       for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]; Object.assign(process.env,saved);
       await removeOwnedTemporary(privateRoot,'eduvault-phase13-adoption-');
     }
+  });
+},180000);
+
+test('accepts a real dropped-column tombstone while preserving logical schema, rows, sequences and relations', async () => {
+  const environment = referenceEnvironment();
+  await withDisposable(environment.DATABASE_URL!,'tombstone',async databaseUrl => {
+    const python = resolve('../backend/.venv/Scripts/python.exe');
+    const fixtureEnvironment = { ...environment,DATABASE_URL: databaseUrl.replace(/^postgresql:/,'postgresql+psycopg:'),APP_ENV: 'test',
+      SECRET_KEY: randomBytes(40).toString('base64url'),EMAIL_BACKEND: 'disabled',PYTHONIOENCODING: 'utf-8' };
+    const migrate = (target: string) => spawnSync(python,['-m','alembic','upgrade',target],{
+      cwd: resolve('../backend'),env: fixtureEnvironment,windowsHide: true,encoding: 'utf8',timeout: 60000 });
+    expect(migrate('20260818_0002').status).toBe(0);
+    const setup = new Client({ connectionString: databaseUrl }); await setup.connect();
+    await setup.query('ALTER TABLE download_history ADD COLUMN phase13_removed_legacy integer');
+    await setup.end();
+    expect(migrate('head').status).toBe(0);
+    const client = new Client({ connectionString: databaseUrl }); await client.connect();
+    try {
+      await client.query('ALTER TABLE download_history DROP COLUMN phase13_removed_legacy');
+      const attributes = (await client.query<{ attnum: number; attname: string; attisdropped: boolean }>(`SELECT attnum,attname,attisdropped
+        FROM pg_attribute WHERE attrelid='public.download_history'::regclass AND attnum BETWEEN 3 AND 8 ORDER BY attnum`)).rows;
+      expect(attributes.map(row => [row.attnum,row.attisdropped ? '<dropped>' : row.attname])).toEqual([
+        [3,'resource_id'],[4,'downloaded_at'],[5,'<dropped>'],[6,'resource_file_id'],[7,'resource_title_snapshot'],[8,'category_name_snapshot'],
+      ]);
+      const logicalColumns = (await schemaSnapshot(databaseUrl)).columns.filter(row => row.table_name === 'download_history');
+      expect(logicalColumns.map(row => [row.ordinal,row.column_name]).slice(2,8)).toEqual([
+        [3,'resource_id'],[4,'downloaded_at'],[5,'resource_file_id'],[6,'resource_title_snapshot'],[7,'category_name_snapshot'],[8,'subject_name_snapshot'],
+      ]);
+      const physicalColumnsBefore = (await client.query(`SELECT attnum,attname,attisdropped FROM pg_attribute
+        WHERE attrelid='public.download_history'::regclass AND attnum>0 ORDER BY attnum`)).rows;
+      await client.query(await readFile('test/reference/adoption-fixture.sql','utf8'));
+      await client.query("SELECT setval('download_history_id_seq',73,true)");
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const before = await dataFingerprint(client); await client.query('COMMIT');
+      expect((await adoptExisting(databaseUrl)).status).toBe('eligible');
+      const options = { apply: true,acknowledgeBackup: true,expectedDatabase: new URL(databaseUrl).pathname.slice(1) };
+      expect(await adoptExisting(databaseUrl,options)).toMatchObject({ status: 'adopted',schema_unchanged: true,data_unchanged: true,physical_relations_unchanged: true });
+      expect((await adoptExisting(databaseUrl,options)).status).toBe('already_adopted');
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      expect(await dataFingerprint(client)).toEqual(before); await client.query('COMMIT');
+      expect((await client.query("SELECT last_value::text,is_called FROM download_history_id_seq")).rows[0]).toEqual({ last_value: '73',is_called: true });
+      const afterAttributes = (await client.query(`SELECT attnum,attname,attisdropped FROM pg_attribute
+        WHERE attrelid='public.download_history'::regclass AND attnum>0 ORDER BY attnum`)).rows;
+      expect(afterAttributes).toEqual(physicalColumnsBefore);
+      expect(afterAttributes.some(row => row.attnum === 5 && row.attisdropped)).toBe(true);
+    } finally { await client.end(); }
+  });
+},180000);
+
+test('tombstone normalization still rejects missing, extra, reordered and semantically changed live schema', async () => {
+  const environment = referenceEnvironment();
+  await withDisposable(environment.DATABASE_URL!,'drift',async databaseUrl => {
+    const deployed = spawnSync(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy'],{
+      env: { ...process.env,DATABASE_URL: databaseUrl },windowsHide: true,encoding: 'utf8',timeout: 60000 });
+    expect(deployed.status).toBe(0);
+    const client = new Client({ connectionString: databaseUrl }); await client.connect();
+    // This fixture exercises the existing-0009 adoption path. Fresh Prisma
+    // deployment creates the historical metadata table but correctly leaves it
+    // empty, so mark this owned synthetic database as the 0009 lineage.
+    await client.query("INSERT INTO alembic_version(version_num) VALUES ('20260913_0009')");
+    const error = jest.spyOn(console,'error').mockImplementation(() => {});
+    const rejectAndRestore = async (change: string,restore: string,catalog: string) => {
+      await client.query(change);
+      await expect(adoptExisting(databaseUrl)).rejects.toThrow('Schema drift in: '+catalog);
+      await client.query(restore);
+      expect((await adoptExisting(databaseUrl)).status).toBe('already_adopted');
+    };
+    try {
+      await rejectAndRestore('ALTER TABLE download_history ADD COLUMN unexpected_live integer','ALTER TABLE download_history DROP COLUMN unexpected_live','columns');
+      await rejectAndRestore('ALTER TABLE download_history ALTER COLUMN resource_title_snapshot TYPE varchar(221)','ALTER TABLE download_history ALTER COLUMN resource_title_snapshot TYPE varchar(220)','columns');
+      await rejectAndRestore('ALTER TABLE download_history ALTER COLUMN resource_file_id SET NOT NULL','ALTER TABLE download_history ALTER COLUMN resource_file_id DROP NOT NULL','columns');
+      await rejectAndRestore('ALTER TABLE download_history ALTER COLUMN resource_file_id SET DEFAULT 0','ALTER TABLE download_history ALTER COLUMN resource_file_id DROP DEFAULT','columns');
+      await rejectAndRestore('ALTER TABLE download_history DROP CONSTRAINT fk_download_history_resource_file_id_resource_files',
+        'ALTER TABLE download_history ADD CONSTRAINT fk_download_history_resource_file_id_resource_files FOREIGN KEY (resource_file_id) REFERENCES resource_files(id) ON DELETE SET NULL','constraints');
+      await rejectAndRestore('DROP INDEX ix_download_history_resource_file_id','CREATE INDEX ix_download_history_resource_file_id ON download_history USING btree (resource_file_id)','indexes');
+
+      const expected = JSON.parse(await readFile('test/reference/schema-0009.json','utf8')) as SchemaSnapshot;
+      // JSON clone stays in Jest's VM realm; structuredClone creates cross-realm
+      // records that node:util deliberately does not consider deeply identical.
+      const reordered = JSON.parse(JSON.stringify(expected)) as SchemaSnapshot, columns = reordered.columns;
+      const left = columns.findIndex(row => row.table_name === 'download_history' && row.column_name === 'resource_file_id');
+      const right = columns.findIndex(row => row.table_name === 'download_history' && row.column_name === 'resource_title_snapshot');
+      const first = columns[left]!, second = columns[right]!;
+      columns[left] = { ...second,ordinal: first.ordinal }; columns[right] = { ...first,ordinal: second.ordinal };
+      expect(() => assertSchemaEqual(expected,reordered)).toThrow('Schema drift in: columns');
+
+      await client.query('ALTER TABLE download_history DROP COLUMN file_size_snapshot');
+      await expect(adoptExisting(databaseUrl)).rejects.toThrow('Schema drift in: columns');
+      expect((await schemaSnapshot(databaseUrl)).columns.some(row => row.table_name === 'download_history' && row.column_name === 'file_size_snapshot')).toBe(false);
+    } finally { error.mockRestore(); await client.end(); }
   });
 },180000);

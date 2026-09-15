@@ -44,3 +44,6 @@ backend-node/private-mail/
 backend-node/.test-artifacts/
 backend-node/.env.*
 !backend-node/.env.example
+
+backups/
+*.dump

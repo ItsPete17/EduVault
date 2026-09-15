@@ -571,7 +571,7 @@ Automated test results are recorded separately; every item below intentionally r
 ## Phase 13 — Automated migration record (2026-09-15)
 
 - [x] Node clean install and audit: zero reported vulnerabilities.
-- [x] Final combined Jest migration suite: 117 tests / 24 suites, including populated 0009 adoption and differential/reference compatibility; clean exit and ignored JSON report written.
+- [x] Post-repair combined Jest migration suite: 119 tests / 24 suites, including populated 0009 adoption, exact dropped-column-tombstone preservation, strict drift negatives and differential/reference compatibility.
 - [x] Node-only release checkpoint: 111 tests / 21 suites, strict lint/types/build, Prisma validation, fresh migration/status/catalog parity, seed idempotency, CLI bootstrap and compiled real HTTP lifecycle. One additional setup regression brings the final combined run's Node subset to 112 tests.
 - [x] Actual PostgreSQL cases: 39 across Node and historical comparisons; invocation-owned databases only.
 - [x] Frontend: 105 tests / nine files, lint, test types and production build; unchanged source and retained lazy routes.

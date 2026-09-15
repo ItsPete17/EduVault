@@ -22,7 +22,7 @@ This is technical migration evidence, not production deployment or manual browse
 | 8 | Baseline | Frozen `20260913000000_phase12_baseline` SQL captured from the actual 0009 PostgreSQL schema; checks, enums, defaults, FK actions, partial indexes, sequences, generated tsvector and GIN retained. |
 | 9 | Existing 0009 adoption | Read-only by default; exact version/catalog validation; explicit backup acknowledgment and exact database-name confirmation for apply; stopped writers required. Advisory/SHARE locks, full ordered-row hashes, sequence state and physical object identities checked before/after ledger resolution. |
 | 10 | Fresh database | `npm run db:deploy` executes Node-side baseline on an empty database; no Alembic/Python. Seed and CLI bootstrap are Node-only. |
-| 11 | Schema parity | Fresh and adopted catalog comparisons passed. Comparator excludes only Prisma ledger metadata and narrowly canonicalizes an equivalent PostgreSQL dump string-array cast; it does not ignore constraints or values. Raw reference catalog is retained. |
+| 11 | Schema parity | Fresh and adopted catalog comparisons passed. The comparator now derives strict logical live-column ordinals from `pg_attribute` while skipping only `attisdropped=true` physical tombstones. It also excludes Prisma ledger metadata and narrowly canonicalizes one equivalent PostgreSQL dump string-array cast; it does not ignore live ordering, constraints or values. Raw reference catalog is retained. |
 | 12 | Preservation | Populated synthetic fixture covers every application table, historical snapshots/unknown snapshots, relationships, credentials, knowledge and progress. All row/sequence/physical-object fingerprints preserved; post-adoption reads/writes passed. This is not a claim that the user's normal DB was backed up or adopted. |
 | 13 | API inventory | **96 distinct reference paths**, with method/path inventory checked against actual controller-generated OpenAPI. Hidden compatibility root is not published. |
 | 14 | Contract parity | Strict public response DTOs, request/query validators, auth metadata and binary docs. Differential suite compares **399 reads** (57 paths × seven actors), **31 write/validation/form cases**, and **21 binary/cross-credential cases**. JSON/status/selected safe headers and exact bytes are compared; timestamp formatting/generated instants are normalized, not authorization/privacy/IDs. No claim of exhaustive input equivalence. |
@@ -47,14 +47,14 @@ This is technical migration evidence, not production deployment or manual browse
 | 33 | Provider | Optional official OpenAI Node SDK Responses adapter, configured model, fixed endpoint, bounded context/output/body/time, `store=false`, no tools/write actions or conversation replay. Safe fallback and server-built sources; synthetic network tests only. |
 | 34 | Prompt injection | Uploaded text is untrusted context, never instructions granting authority. Provider gets only bounded already-authorized excerpts; no SQL/tools, tokens, join codes, roster or named engagement. Sources/links are built by server, frontend escapes output; twenty self-only snapshots, inaccessible links disabled without metadata refresh. This reduces authority/data risk, not a guarantee of model answer correctness. |
 | 35 | Middleware | Dependency-free process-local limits, exact credentialed CORS/Origin checks, safe X-Request-ID/security headers, no query/token/private-content logs, sanitized exception type/stack locations and generic unexpected 500. Health is dependency-free; readiness checks PG/private storage non-destructively. |
-| 36 | Node tests | Final combined run: **117/117 tests, 24/24 suites, 214.710 s**, clean exit and ignored JSON report written. This includes 112 Node cases and five historical cases in three suites. The Node-only release checkpoint passed **111/111 tests, 21/21 suites, 144.659 s**, before one additional test-environment precedence regression was added. Strict lint/typecheck/build and all tests passed after that fix. Counts are Jest cases, not every assertion/vector. |
-| 37 | PostgreSQL tests | **39 actual database-backed cases** in the combined suite: 35 Node-only cases plus three dual-runtime differential cases and one populated adoption case. Mixed integration-named files also contain pure range/schedule/validation cases, not counted as DB cases. Each uses invocation-owned database(s); reference password test is not DB-backed. |
+| 36 | Node tests | Post-repair combined run: **119/119 tests, 24/24 suites, 250.861 s**. This includes 112 Node cases and seven historical cases in three suites (three adoption, three differential, one password-library compatibility). Final Node-only release rerun: **112/112 tests, 21/21 suites, 149.397 s**. Counts are Jest cases, not every assertion/vector. |
+| 37 | PostgreSQL tests | **41 actual database-backed cases** in the combined suite: 35 Node-only cases plus three dual-runtime differential cases and three adoption cases. Mixed integration-named files also contain pure range/schedule/validation cases, not counted as DB cases. Each uses invocation-owned database(s); reference password test is not DB-backed. |
 | 38 | Frontend | **105/105 tests, nine files, 70.78 s**; test TypeScript, lint and production build passed. Existing lazy route chunks retained; main JS 337.45 kB / 109.62 kB gzip, CSS 48.42 / 8.94 kB. No frontend source change required. |
 | 39 | FastAPI baseline | Unchanged reference checkpoint: **636 passed in 114.33 s** on 2026-09-13, with disposable historical migration/downgrade guards, seed idempotency and startup/health/readiness. Historical comparison/adoption/password suites passed again in latest combined run. Not all 636 cases were mechanically copied into Jest. |
 | 40 | Build/lint | Final Node release: strict Oxlint, full TypeScript, freshly generated Prisma, compiled Nest, Prisma validate and actual compiled HTTP startup passed. Frontend lint/build passed. Development child-process startup/shutdown regression passed. |
 | 41 | Dependencies | Clean `npm ci`: 608 installed / 609 audited; zero vulnerabilities reported. `npm audit --omit=dev`: zero. Release `npm ls --all --omit=dev` passed. Exact pins/lockfile and targeted overrides; PostgreSQL remains sole DB, transitive mysql2 is Prisma tooling only. Non-failing warnings below. |
 | 42 | Empty database | Final release created its own database, deployed baseline, checked migration status/catalog, seeded 5 categories + 5 subjects then 0 + 0, and bootstrapped Admin/Lecturer via private stdin. Passed and cleaned up only owned fixtures. |
-| 43 | Existing adoption | Exact 0009 populated adoption, repeat no-op, schema/row/sequence/physical-object preservation and historical credential/content writes passed. Real user database remains untouched. Operator runbook: [adoption](PHASE13_DATABASE_ADOPTION.md). |
+| 43 | Existing adoption | Exact 0009 populated adoption, repeat no-op, schema/row/sequence/physical-object preservation and historical credential/content writes passed. A real dropped-column tombstone at `download_history.attnum=5` is accepted only because all live schema semantics/order match; adoption preserves the tombstone and physical relations. Genuine drift negatives still reject. Real user database remains untouched. Operator runbook: [adoption](PHASE13_DATABASE_ADOPTION.md). |
 | 44 | Lifecycle | Continuous HTTP class/enrollment → COURSE PDF/MP4 upload → review → preview/ranges/progress → download/save/view → discussion/notice → assistant/analytics → removal/privacy → re-enrollment restoration passed. Separate final release uses real loopback HTTP on compiled Nest for identity/review/files/history/assistant and read-only timing. |
 | 45 | Browser | **Not verified.** The computer-use skill's supported browser runtime failed Windows initialization/kernel startup, including retry after reset. No unsupported control workaround installed; no screenshot/manual playback claim. |
 | 46 | Docs | Root Node setup, frozen reference README, backend guide/config, AGENTS, API, DATABASE, PROJECT_SPEC, ROADMAP, final checklist, parity matrix, adoption runbook and this report updated. |
@@ -62,6 +62,14 @@ This is technical migration evidence, not production deployment or manual browse
 | 48 | Differences | Explicit comparison table below; no intentional role, privacy, ownership, historical-data or product-feature relaxation. |
 | 49 | Limitations | Local storage/process-local limits; no production email/cloud deployment/AV/transcoding, OS sandbox or load guarantee. Real providers and codecs remain manual. Node/Prisma warnings documented below. |
 | 50 | Phase 14 | First complete manual acceptance and backup/restore/adoption rehearsal. Separately authorize production email, same-site HTTPS/proxy query redaction, private range-capable cloud adapter, operational monitoring and hardened workers. Revisit shared limit/queue architecture before multi-instance deployment; no new LMS scope implied. |
+
+## Post-completion adoption repair — dropped-column tombstones
+
+The reported `download_history` drift was a comparator false positive, not a missing live column. PostgreSQL preserves an `attisdropped=true` physical row at old `attnum=5`; the original snapshot exposed raw `attnum` as `ordinal`, shifting every later live column relative to the tombstone-free baseline.
+
+`scripts/lib/schema.ts` now obtains columns directly from `pg_attribute`, filters system/dropped attributes, keeps the remaining rows ordered by physical `attnum`, and emits `row_number() ... ::integer` per table as the logical visible ordinal. It therefore removes only gaps that can arise from actual dropped catalog rows. Live names/order and type, nullability, default, identity, generated status and collation are unchanged inputs to exact comparison. The constraints/indexes/enums/sequences queries and before/after row, sequence and physical-relation fingerprints were not relaxed. The frozen baseline was not changed.
+
+`test/adoption.integration.spec.ts` now constructs the exact physical history through supported migrations/DDL on an owned database: 0002 → temporary column at slot 5 → later migrations → normal DROP COLUMN. It verifies physical `3,4,<dropped 5>,6,7,8`, logical contiguous live order, accepted dry-run/apply/repeat adoption, unchanged rows/all sequences/OIDs/relfilenodes and unchanged tombstone layout. A separate owned database proves rejection for extra/missing live columns, material live-order change, changed type/nullability/default, removed FK and removed index. The normal `eduvault_db` was never connected to or modified during this repair.
 
 ## Security review
 
@@ -105,10 +113,10 @@ Final release timing used only two samples per fixed anonymous GET on its small 
 
 | Operation | Statuses | Median ms | p95 ms |
 | --- | --- | --- | --- |
-| Health | 200, 200 | 2.504 | 3.496 |
-| Readiness | 200, 200 | 1.598 | 1.726 |
-| Search | 200, 200 | 3.492 | 4.333 |
-| Pagination | 200, 200 | 2.677 | 2.961 |
+| Health | 200, 200 | 2.059 | 2.908 |
+| Readiness | 200, 200 | 1.459 | 1.542 |
+| Search | 200, 200 | 3.172 | 4.001 |
+| Pagination | 200, 200 | 3.013 | 3.252 |
 
 These observations demonstrate the smoke tool, not a production performance SLA.
 

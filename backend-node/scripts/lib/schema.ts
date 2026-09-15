@@ -7,7 +7,12 @@ const queries = {
   tables: `SELECT c.relname AS table_name, c.relkind, c.relpersistence, c.relrowsecurity,
     c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname <> '_prisma_migrations' ORDER BY 1`,
-  columns: `SELECT c.relname AS table_name,a.attname AS column_name,a.attnum AS ordinal,
+  // attnum is physical history: DROP COLUMN leaves attisdropped tombstones and
+  // later live columns keep their higher attnums. Number only visible rows in
+  // physical order so the snapshot represents strict logical live-column order.
+  // Every live attribute remains compared below; only tombstone gaps disappear.
+  columns: `SELECT c.relname AS table_name,a.attname AS column_name,
+    row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum)::integer AS ordinal,
     format_type(a.atttypid,a.atttypmod) AS data_type,a.attnotnull AS not_null,
     a.attidentity AS identity,a.attgenerated AS generated,
     pg_get_expr(d.adbin,d.adrelid) AS default_expression,
