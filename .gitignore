@@ -44,3 +44,5 @@ backups/
 *.p12
 *.pfx
 *.secret
+
+/docs/
